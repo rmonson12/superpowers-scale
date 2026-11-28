@@ -120,7 +120,7 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
     logS(`Sculpt rules: ${p.name}…`);await tick();const t0=performance.now();const J={pi,o,n,kind,name:p.name,masks:{},note:[]};
     try{
       const g0=pieceGeo(pi,null);const vis=new Uint8Array(n);for(let t=0;t<n;t++)vis[t]=hid[o+t]?0:1;J.vis=vis;
-      const M=(f)=>{const m=new Uint8Array(n);for(let t=0;t<n;t++)m[t]=vis[t]&&f(t)?1:0;return m;};
+      const M=(f)=>{const m=new Uint8Array(n);for(let t=0;t<n;t++)m[t]=f(t)?1:0;return m;};
       if(kind==='boot'||kind==='arm'){
         const isCalf=/calf/.test(p.name.toLowerCase()),g=RULES.upright(g0,A,o,kind==='arm'?'narrow':'sole'),h=RULES.localHeight(g,A,o,0.7);
         /* the band: the lowest well-closed crest loop in the window (the knee crease sits above a boot band, the knuckles below a cuff) */
@@ -187,25 +187,31 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
      tell, the palette's reading of the figure decides: the suit is what most of the limbs wear, boots and gloves are
      the darkest other paint, bands and caps the brightest other paint. ---- */
   const R=S.regions.length,RP=photo?photo.R:0,rl=S.regions.map(r=>C.lab(...r.rgb));
-  const pooled=(sel)=>{const s=new Float64Array(R);let any=false;for(const J of jobs){const m=sel(J);if(!m)continue;for(let t=0;t<J.n;t++){if(!m[t])continue;const i=J.o+t;
-      if(photo&&photo.w[i]>0){any=true;for(let L=0;L<RP;L++)s[L]+=A[i]*photo.w[i]*Math.max(0,40-photo.dist[i*RP+L]);}else if(S.label[i]>=0)s[S.label[i]]+=0.2*A[i];}}
+  /* two kinds of vote: 'label' = the paint the earlier passes settled on (smoothed, robust for broad areas);
+     'photo' = the raw photo reading (the only thing that can see a narrow band or a small eye) */
+  const pooled=(sel,mode)=>{const s=new Float64Array(R);let any=false;for(const J of jobs){const m=sel(J);if(!m)continue;for(let t=0;t<J.n;t++){if(!m[t])continue;const i=J.o+t;
+      if(mode==='photo'){if(photo&&photo.w[i]>0){any=true;for(let L=0;L<RP;L++)s[L]+=A[i]*photo.w[i]*Math.max(0,40-photo.dist[i*RP+L]);}}
+      else if(S.label[i]>=0&&!hid[i]){any=true;s[S.label[i]]+=A[i];}}}
     const order=[...Array(R).keys()].sort((a,b)=>s[b]-s[a]);return {s,order,any};};
   const notIn=(order,s,ex)=>{for(const L of order)if(!ex.includes(L)&&s[L]>0)return L;return -1;};
   const darkest=ex=>{let b=-1;for(let L=0;L<R;L++)if(!ex.includes(L)&&(b<0||rl[L][0]<rl[b][0]))b=L;return b;};
   const brightest=ex=>{let b=-1,bv=-1;for(let L=0;L<R;L++){if(ex.includes(L))continue;const v=rl[L][0]+0.5*Math.hypot(rl[L][1],rl[L][2]);if(v>bv){bv=v;b=L;}}return b;};
   const isLimb=J=>J.kind==='boot'||J.kind==='arm'||J.kind==='thigh';
-  const vS=pooled(J=>isLimb(J)||J.kind==='torso'?J.masks.above:null),suit=vS.order[0];
-  const vD=pooled(J=>isLimb(J)?J.masks.below:null);let dark=notIn(vD.order,vD.s,[suit]);if(dark<0||!(vD.s[dark]>0.3*vD.s[suit]))dark=darkest([suit]);
-  const vB=pooled(J=>J.masks.band||J.masks.cap||null);let accent=notIn(vB.order,vB.s,[suit,dark]);if(accent<0||!(vB.s[accent]>0.3*Math.max(vB.s[suit],vB.s[dark])))accent=brightest([suit,dark]);
-  const vT=pooled(J=>J.masks.trunk||null);let trunk=notIn(vT.order,vT.s,[suit]);if(trunk<0||!(vT.s[trunk]>0.3*vT.s[suit]))trunk=dark;
-  const vBelt=pooled(J=>J.masks.belt||null);let belt=notIn(vBelt.order,vBelt.s,[suit]);if(belt<0)belt=accent;
-  const vDisc=pooled(J=>J.masks.disc||null);let disc=notIn(vDisc.order,vDisc.s,[suit,accent]);if(disc<0)disc=notIn(vDisc.order,vDisc.s,[suit]);
-  const vEmb=pooled(J=>J.masks.emblem||null);let emblem=notIn(vEmb.order,vEmb.s,[disc]);if(emblem<0||!(vEmb.s[emblem]>0.3*vEmb.s[disc]))emblem=disc;
-  const vH=pooled(J=>J.masks.helmet||null),helmet=vH.order[0];const vF=pooled(J=>J.masks.face||null);let face=notIn(vF.order,vF.s,[helmet]);if(face<0)face=helmet;
-  const vE=pooled(J=>J.masks.eyes||null);let eyes=notIn(vE.order,vE.s,[helmet,face]);if(eyes<0)eyes=darkest([helmet,face]);
-  const vHair=pooled(J=>J.masks.back||null);let hair=notIn(vHair.order,vHair.s,[helmet]);if(hair>=0&&!(vHair.s[hair]>0.5*vHair.s[helmet]))hair=-1;
+  const plain=J=>{const a=J.masks.above;if(!a)return null;const m=Uint8Array.from(a);for(const k of ['cap','disc','emblem','belt','trunk'])if(J.masks[k])for(let t=0;t<J.n;t++)if(J.masks[k][t])m[t]=0;return m;};
+  const vS=pooled(J=>isLimb(J)||J.kind==='torso'?plain(J):null,'label'),suit=vS.order[0];
+  const vD=pooled(J=>isLimb(J)?J.masks.below:null,'label');let dark=notIn(vD.order,vD.s,[suit]);if(dark<0||!(vD.s[dark]>0.3*vD.s[suit]))dark=darkest([suit]);
+  const vB=pooled(J=>J.masks.band||J.masks.cap||null,'photo');let accent=notIn(vB.order,vB.s,[suit,dark]);if(accent<0||!(vB.s[accent]>0.3*Math.max(vB.s[suit],vB.s[dark])))accent=brightest([suit,dark]);
+  const vT=pooled(J=>J.masks.trunk||null,'label');let trunk=notIn(vT.order,vT.s,[suit]);if(trunk<0||!(vT.s[trunk]>0.3*vT.s[suit]))trunk=dark;
+  const vBelt=pooled(J=>J.masks.belt||null,'photo');let belt=notIn(vBelt.order,vBelt.s,[suit]);if(belt<0)belt=accent;
+  const vDisc=pooled(J=>J.masks.disc||null,'photo');let disc=notIn(vDisc.order,vDisc.s,[suit,accent]);if(disc<0)disc=notIn(vDisc.order,vDisc.s,[suit]);
+  const vEmb=pooled(J=>J.masks.emblem||null,'photo');let emblem=notIn(vEmb.order,vEmb.s,[disc]);if(emblem<0||!(vEmb.s[emblem]>0.3*vEmb.s[disc]))emblem=disc;
+  /* the head from the photos alone (the earlier passes' labels on a head are not trusted); a helmet the photos cannot
+     read takes the accent paint, a face the lightest other paint */
+  const vH=pooled(J=>J.masks.helmet||null,'label');let helmet=vH.any?vH.order[0]:accent;const vF=pooled(J=>J.masks.face||null,'photo');let face=notIn(vF.order,vF.s,[helmet]);if(face<0)face=brightest([helmet,dark]);
+  const vE=pooled(J=>J.masks.eyes||null,'photo');let eyes=notIn(vE.order,vE.s,[helmet,face]);if(eyes<0)eyes=darkest([helmet,face]);
+  const vHair=pooled(J=>J.masks.back||null,'label');let hair=notIn(vHair.order,vHair.s,[helmet]);if(hair>=0&&!(vHair.s[hair]>0.5*vHair.s[helmet]))hair=-1;
   const nm=L=>{const r=L>=0&&S.regions[L];if(!r)return '?';const hx=x=>Math.round(x*255).toString(16).padStart(2,'0');return '#'+hx(r.rgb[0])+hx(r.rgb[1])+hx(r.rgb[2]);};
-  rep.push(`paints: suit ${nm(suit)}, boots/gloves ${nm(dark)}, bands/caps ${nm(accent)}, trunks ${nm(trunk)}`+(jobs.some(J=>J.masks.belt)?`, belt ${nm(belt)}`:'')+(jobs.some(J=>J.masks.helmet)?`, helmet ${nm(helmet)}, face ${nm(face)}, eyes ${nm(eyes)}, hair ${hair>=0?nm(hair):'none'}`:''));
+  dbg.rulesVotes={suit:Array.from(vS.s),dark:Array.from(vD.s),accent:Array.from(vB.s),helmet:Array.from(vH.s)};rep.push(`paints: suit ${nm(suit)}, boots/gloves ${nm(dark)}, bands/caps ${nm(accent)}, trunks ${nm(trunk)}`+(jobs.some(J=>J.masks.belt)?`, belt ${nm(belt)}`:'')+(jobs.some(J=>J.masks.helmet)?`, helmet ${nm(helmet)}, face ${nm(face)}, eyes ${nm(eyes)}, hair ${hair>=0?nm(hair):'none'}`:''));
   for(const J of jobs){const o=J.o,n=J.n,m=J.masks,set=(mask,L)=>{if(!mask||L<0)return 0;let a=0;for(let t=0;t<n;t++)if(mask[t]){S.label[o+t]=L;a+=A[o+t];}return a;};
     const parts=[];
     if(J.kind==='head'){set(m.helmet,helmet);if(hair>=0&&m.back){/* hair: the faces the photos read as the hair paint, smoothed, on the back */
