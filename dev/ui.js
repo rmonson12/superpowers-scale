@@ -9,7 +9,7 @@ const log=(m,err)=>{const el=q("spcLog");const pre=(!err&&window._spcProg!=null&
 const STAGES=[["Lining the colors up",8],["Sizing the whole figure",4],["Finding piece",22],["Placing",4],["Sampling colors",3],["Painting your photos",8],["Finding color regions",3],["Finding spots no one will see",14],["Reading your photos",4],["Putting color edges",8],["Cleaning up the edges",3],["Setting edges onto the sculpt",3],["Fitting paint to raised strips",8],["Setting color edges",4],["Finishing the paint",10],["Sculpt rules",6],["Writing the 3MF",4]];
 const stageStart=new Map();{let acc=0;for(const [k,w] of STAGES){stageStart.set(k,acc);acc+=w;}stageStart.set("__total",acc);}
 const prog=(stageKey,frac)=>{const st=stageStart.get(stageKey);if(st==null)return;const w=STAGES.find(x=>x[0]===stageKey)[1];window._spcProg=100*(st+w*Math.max(0,Math.min(1,frac||0)))/stageStart.get("__total");};
-const logS=(m,frac)=>{for(const [k] of STAGES)if(m.startsWith(k)){prog(k,frac);break;}log(m);};
+const logS=(m,frac)=>{if(m.startsWith('Done')){window._spcProg=100;log(m);return;}for(const [k] of STAGES)if(m.startsWith(k)){prog(k,frac);break;}log(m);};
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 C.loadPalette();
 
@@ -664,7 +664,7 @@ async function run(){
   S.undo=[];q("spcUndo").disabled=true;S.selected=-1;
   showViewer(true);renderRegions();q("spcSave").disabled=false;q("spcGo").disabled=false;
   const bad=S.regions.filter(r=>r.dE>10).length;
-  log(`Done — ${S.regions.length} regions on ${new Set(S.regions.map(r=>r.fil)).size} filaments.`+
+  logS(`Done — ${S.regions.length} regions on ${new Set(S.regions.map(r=>r.fil)).size} filaments.`+
     (bad?` ${bad} flagged: no close match on your shelf.`:"")+(flags.length?`\nCheck these pieces, they did not fit the figure cleanly: ${flags.join(", ")}`:""));
 }
 /* hidden surfaces (sockets, cavities, cut faces, joints) take the color of the visible surface they
