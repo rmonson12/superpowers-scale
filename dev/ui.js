@@ -658,7 +658,7 @@ async function run(){
      if(mx>0)for(let t=0;t<n;t++)if(isP(t)&&!keep[t]&&!(F.bl&&F.bl[t])){S.label[o+t]=B;nz++;}}}(window._spcDbg=window._spcDbg||{}).lastStripe=nz+' '+Object.keys(S.lineF).map(pi=>{const F=S.lineF[pi],o=S.offs[pi],n=F.ok.length;const P=rm?rm[F.P]:F.P;let r=0,ok=0,bl=0;for(let t=0;t<n;t++){if(S.label[o+t]!==P)continue;r++;if(F.ok[t])ok++;else if(F.bl&&F.bl[t])bl++;}return S.parts[pi].name.slice(-12)+':P'+P+'r'+r+'ok'+ok+'bl'+bl;}).join(' ');sumAreas();}
   /* the sculpted areas, ready for clicking */
   /* the sculpt rules own the limbs and torso: they read the sculpted bands, hems and feathers and paint them, using the photos only for which paint goes where */
-  if(window._spcUseRules){try{const rr=await sculptRules(active,regM,hid,photo);for(const r of rr)log('  '+r);}catch(e){console.warn(e);log('Sculpt rules failed: '+String(e&&e.message||e));}}
+  if(!window._spcNoRules){try{S.roles=null;const rr=await sculptRules(active,regM,hid,photo);for(const r of rr)log('  '+r);}catch(e){console.warn(e);log('Sculpt rules failed: '+String(e&&e.message||e));}}
   for(const pi of active){log(`Finding the sculpted areas on ${S.parts[pi].name}…`);await tick();try{sculptAreaAt(S.offs[pi]);}catch(e){console.warn(e);}}
   matchFilaments(slots);
   S.undo=[];q("spcUndo").disabled=true;S.selected=-1;
@@ -3354,6 +3354,7 @@ function matchFilaments(slots){
 
 /* ---------- regions panel ---------- */
 function renderRegions(){
+  if(typeof renderRoles==="function")renderRoles();
   const box=q("spcRegions");
   if(!S.regions.length||!S.label){box.innerHTML="";return;}
   const tot=S.regions.reduce((s,r)=>s+r.area,0)||1, PL=palLab();

@@ -212,14 +212,27 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
   const vHair=pooled(J=>J.masks.back||null,'label');let hair=notIn(vHair.order,vHair.s,[helmet]);if(hair>=0&&!(vHair.s[hair]>0.5*vHair.s[helmet]))hair=-1;
   const nm=L=>{const r=L>=0&&S.regions[L];if(!r)return '?';const hx=x=>Math.round(x*255).toString(16).padStart(2,'0');return '#'+hx(r.rgb[0])+hx(r.rgb[1])+hx(r.rgb[2]);};
   dbg.rulesVotes={suit:Array.from(vS.s),dark:Array.from(vD.s),accent:Array.from(vB.s),helmet:Array.from(vH.s)};rep.push(`paints: suit ${nm(suit)}, boots/gloves ${nm(dark)}, bands/caps ${nm(accent)}, trunks ${nm(trunk)}`+(jobs.some(J=>J.masks.belt)?`, belt ${nm(belt)}`:'')+(jobs.some(J=>J.masks.helmet)?`, helmet ${nm(helmet)}, face ${nm(face)}, eyes ${nm(eyes)}, hair ${hair>=0?nm(hair):'none'}`:''));
-  for(const J of jobs){const o=J.o,n=J.n,m=J.masks,set=(mask,L)=>{if(!mask||L<0)return 0;let a=0;for(let t=0;t<n;t++)if(mask[t]){S.label[o+t]=L;a+=A[o+t];}return a;};
+  /* the roles panel: every sculpted region by role, with the paint it was given, so the person can change a role's paint in one move */
+  const roles=new Map();const role=(name,o,mask,L)=>{if(!mask||L<0)return;let r=roles.get(name);if(!r)roles.set(name,r={role:name,faces:[],region:L,area:0});r.faces.push([o,mask]);};
+  for(const J of jobs){const o=J.o,n=J.n,m=J.masks,set=(mask,L,rname)=>{if(!mask||L<0)return 0;let a=0;for(let t=0;t<n;t++)if(mask[t]){S.label[o+t]=L;a+=A[o+t];}if(rname&&a>0)role(rname,o,mask,L);return a;};
     const parts=[];
-    if(J.kind==='head'){set(m.helmet,helmet);if(hair>=0&&m.back){/* hair: the faces the photos read as the hair paint, smoothed, on the back */
+    if(J.kind==='head'){set(m.helmet,helmet,'helmet');if(hair>=0&&m.back){/* hair: the faces the photos read as the hair paint, smoothed, on the back */
         const g=pieceGeo(J.pi,null),nb=S.nb[J.pi];let hm=new Uint8Array(n);for(let t=0;t<n;t++){const i=o+t;if(m.helmet[t]&&photo&&photo.w[i]>0&&photo.sure[i*2]===hair)hm[t]=1;}
-        hm=RULES.smooth(g,nb,hm,J.vis,1.0,0.8);hm=RULES.fillHoles(g,nb,A,o,hm,30);hm=RULES.largest(g,nb,A,o,hm,50);for(let t=0;t<n;t++)if(!m.helmet[t])hm[t]=0;parts.push(`hair ${set(hm,hair).toFixed(0)}`);}
-      parts.push(`face ${set(m.face,face).toFixed(0)}`,`eyes ${set(m.eyes,eyes).toFixed(1)}`);}
-    else{set(m.above,suit);parts.push(`boot/glove ${set(m.below,dark).toFixed(0)}`,`band ${set(m.band,accent).toFixed(0)}`,`cap ${set(m.cap,accent).toFixed(0)}`,`trunks ${set(m.trunk,J.kind==='torso'?trunk:trunk).toFixed(0)}`,`belt ${set(m.belt,belt).toFixed(0)}`,`disc ${set(m.disc,disc).toFixed(0)}`,`emblem ${set(m.emblem,emblem).toFixed(0)}`);}
+        hm=RULES.smooth(g,nb,hm,J.vis,1.0,0.8);hm=RULES.fillHoles(g,nb,A,o,hm,30);hm=RULES.largest(g,nb,A,o,hm,50);for(let t=0;t<n;t++)if(!m.helmet[t])hm[t]=0;parts.push(`hair ${set(hm,hair,'hair').toFixed(0)}`);}
+      parts.push(`face ${set(m.face,face,'face').toFixed(0)}`,`eyes ${set(m.eyes,eyes,'eyes').toFixed(1)}`);}
+    else{set(plain(J),suit,'suit');parts.push(`boot/glove ${set(m.below,dark,'boots and gloves').toFixed(0)}`,`band ${set(m.band,accent,'bands').toFixed(0)}`,`cap ${set(m.cap,accent,'caps and chest piece').toFixed(0)}`,`trunks ${set(m.trunk,trunk,'trunks').toFixed(0)}`,`belt ${set(m.belt,belt,'belt').toFixed(0)}`,`disc ${set(m.disc,disc,'emblem field').toFixed(0)}`,`emblem ${set(m.emblem,emblem,'emblem').toFixed(0)}`);}
     const line=J.note.concat(parts.filter(x=>!/ 0(\.0)?$/.test(x))).join(', ');dbg.rules.push([J.name,J.ms,line]);rep.push(`${J.name}: ${line} mm²`);}
+  for(const r of roles.values())for(const [o,mask] of r.faces)for(let t=0;t<mask.length;t++)if(mask[t])r.area+=A[o+t];
+  S.roles=[...roles.values()].filter(r=>r.area>0);
   return rep;
 }
-window._spcRules=sculptRules;
+/* ---- the roles panel ---- */
+function renderRoles(){const box=q("spcRoles");if(!box)return;if(!S.roles||!S.roles.length||!S.label){box.innerHTML="";return;}
+  const tot=S.roles.reduce((s,r)=>s+r.area,0)||1;
+  box.innerHTML=`<div class="spc-reg" style="display:block"><b>Roles</b> <small>what the sculpt rules found — change a role's filament to repaint every piece of it</small></div>`+S.roles.map((r,i)=>{const reg=S.regions[r.region],fil=reg?reg.fil:-1;
+    const opts=C.PAL.map((f,j)=>`<option value="${j}"${j===fil?" selected":""}>${esc(C.fname(f))}${f.owned===false?" (not owned)":""}</option>`).join("");
+    return `<div class="spc-reg" data-role="${i}"><i style="background:${fil>=0?C.PAL[fil].hex:'#888'}" title="filament"></i><select data-role="${i}"><option value="-1"${fil<0?" selected":""}>—</option>${opts}</select><small>${esc(r.role)} · ${(100*r.area/tot).toFixed(1)}%</small></div>`;}).join("");
+  box.querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{const r=S.roles[+s.dataset.role],j=+s.value;if(j<0)return;
+    let L=S.regions.findIndex(x=>x.fil===j&&!x.piping);if(L<0){L=S.regions.length;S.regions.push({id:L,rgb:C.hex2rgb(C.PAL[j].hex),fil:j,area:0,manual:true});}
+    for(const [o,mask] of r.faces)for(let t=0;t<mask.length;t++)if(mask[t])S.label[o+t]=L;r.region=L;sumAreas();paint();renderRegions();renderRoles();}));}
+window._spcRules=sculptRules;window._spcRenderRoles=renderRoles;
