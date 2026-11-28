@@ -13264,8 +13264,10 @@ const RULES={
     const cov=new Float64Array(K*6);for(let t=0;t<n;t++)if(m[t]){const k=lab[t],x=c[t*3]-sx[k]/cnt[k],y=c[t*3+1]-sy[k]/cnt[k],z=c[t*3+2]-sz[k]/cnt[k];cov[k*6]+=x*x;cov[k*6+1]+=x*y;cov[k*6+2]+=x*z;cov[k*6+3]+=y*y;cov[k*6+4]+=y*z;cov[k*6+5]+=z*z;}
     const dir=new Float64Array(K*3);for(let k=0;k<K;k++){let v=[1,0.3,0.2];for(let it=0;it<12;it++){const a=cov[k*6]*v[0]+cov[k*6+1]*v[1]+cov[k*6+2]*v[2],b=cov[k*6+1]*v[0]+cov[k*6+3]*v[1]+cov[k*6+4]*v[2],d=cov[k*6+2]*v[0]+cov[k*6+4]*v[1]+cov[k*6+5]*v[2],l=Math.hypot(a,b,d)||1;v=[a/l,b/l,d/l];}dir[k*3]=v[0];dir[k*3+1]=v[1];dir[k*3+2]=v[2];}
     const lo=new Float64Array(K).fill(1e9),hi=new Float64Array(K).fill(-1e9);for(let t=0;t<n;t++)if(m[t]){const k=lab[t],p=c[t*3]*dir[k*3]+c[t*3+1]*dir[k*3+1]+c[t*3+2]*dir[k*3+2];if(p<lo[k])lo[k]=p;if(p>hi[k])hi[k]=p;}
-    const keep=new Uint8Array(K);for(let k=0;k<K;k++){const len=hi[k]-lo[k],w=ar[k]/Math.max(len,0.1);keep[k]=(len>=lmin&&w<=wmax&&ar[k]>=1.0)?1:0;}
-    const out=new Uint8Array(n);for(let t=0;t<n;t++)if(m[t]&&keep[lab[t]])out[t]=1;return out;},
+    const keep=new Uint8Array(K),patch=new Uint8Array(K);for(let k=0;k<K;k++){const len=hi[k]-lo[k],w=ar[k]/Math.max(len,0.1);keep[k]=(len>=lmin&&w<=wmax&&ar[k]>=1.0)?1:0;
+      /* a raised patch: not a line, but a shape of its own (an emblem, a visor band) — moderate area, not a whole panel */
+      patch[k]=(!keep[k]&&ar[k]>=4&&ar[k]<=250&&w>wmax)?1:0;}
+    const out=new Uint8Array(n),pt=new Uint8Array(n);for(let t=0;t<n;t++)if(m[t]){if(keep[lab[t]])out[t]=1;else if(patch[lab[t]])pt[t]=1;}out.patches=pt;return out;},
   /* geodesic flood from one face over faces allowed by `ok`, up to maxd */
   flood(g,nb,ok,seed,maxd){const n=g.n,gg={n,c:g.c},mask=new Uint8Array(n);const nb2=new Int32Array(nb.length);for(let i=0;i<nb.length;i++){const u=nb[i];nb2[i]=(u>=0&&ok[u])?u:-1;}
     const sd=new Uint8Array(n);sd[seed]=1;const d=geoDist(gg,nb2,n,sd,maxd);for(let t=0;t<n;t++)if(ok[t]&&d[t]<=maxd)mask[t]=1;return mask;},
@@ -13372,11 +13374,12 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
      so each can be given its own paint (one figure's piping is rarely all one colour) ---- */
   for(const pi of active){const p=S.parts[pi],o=S.offs[pi],nb=S.nb[pi],n=p.m.f.length/3;if(/pin|peg/i.test(p.name))continue;
     logS(`Sculpt rules: lines on ${p.name}…`);await tick();const t0=performance.now();
-    try{const g=pieceGeo(pi,null),vis=new Uint8Array(n);for(let t=0;t<n;t++)vis[t]=hid[o+t]?0:1;let J=jobs.find(j=>j.pi===pi);
+    try{const g=pieceGeo(pi,null),vis=new Uint8Array(n).fill(1);let J=jobs.find(j=>j.pi===pi);   /* every face: the hidden-face pass is not trusted to be symmetric */
       if(!J){J={pi,o,n,kind:'lines',name:p.name,masks:{},note:[],vis,ms:0};jobs.push(J);}
       const h=RULES.localHeight(g,A,o,0.7),TH=window._spcLineH||0.035,W=window._spcLineW||1.4,L=window._spcLineL||3;
       const pip=RULES.lines(g,nb,A,o,h,+1,TH,vis,W,L),grv=RULES.lines(g,nb,A,o,h,-1,TH,vis,W,L);let ap=0,ag=0;for(let t=0;t<n;t++){if(pip[t])ap+=A[o+t];if(grv[t])ag+=A[o+t];}
-      if(ap>0)J.masks.piping=pip;if(ag>0)J.masks.grooves=grv;J.note.push(`piping ${ap.toFixed(0)} mm², grooves ${ag.toFixed(0)} mm²`);J.ms+=Math.round(performance.now()-t0);
+      let apt=0;for(let t=0;t<n;t++)if(pip.patches[t])apt+=A[o+t];if(apt>0)J.masks.patches=pip.patches;
+      if(ap>0)J.masks.piping=pip;if(ag>0)J.masks.grooves=grv;J.note.push(`piping ${ap.toFixed(0)} mm², grooves ${ag.toFixed(0)} mm², raised patches ${apt.toFixed(0)} mm²`);J.ms+=Math.round(performance.now()-t0);
     }catch(e){dbg.rules.push([p.name,Math.round(performance.now()-t0),'lines skipped: '+String(e&&e.message||e)]);}}
   /* ---- pass 2: which paint each region gets. Votes from the photos are pooled over every piece with the same kind of
      region (all boots, all bands, all caps), so one badly placed piece cannot mislead the set; where the photos cannot
@@ -13423,7 +13426,8 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
       parts.push(`face ${set(m.face,face,'face').toFixed(0)}`,`eyes ${set(m.eyes,eyes,'eyes').toFixed(1)}`);}
     else if(J.kind!=='lines'){set(plain(J),suit,'suit');parts.push(`boot/glove ${set(m.below,dark,'boots and gloves').toFixed(0)}`,`band ${set(m.band,accent,'bands').toFixed(0)}`,`stripe ${set(m.stripe,accent,'bands').toFixed(0)}`,`cap ${set(m.cap,accent,'caps and chest piece').toFixed(0)}`,`trunks ${set(m.trunk,trunk,'trunks').toFixed(0)}`,`belt ${set(m.belt,belt,'belt').toFixed(0)}`,`disc ${set(m.disc,disc,'emblem field').toFixed(0)}`,`emblem ${set(m.emblem,emblem,'emblem').toFixed(0)}`);}
     {const vP=pooled(j=>j===J?J.masks.piping:null,'photo'),vG=pooled(j=>j===J?J.masks.grooves:null,'photo');const sug=v=>distinct(v,[suit]);
-      if(J.masks.piping)set(J.masks.piping,sug(vP),'piping · '+J.name);if(J.masks.grooves)set(J.masks.grooves,sug(vG),'grooves · '+J.name);}
+      if(J.masks.piping)set(J.masks.piping,sug(vP),'piping · '+J.name);if(J.masks.grooves)set(J.masks.grooves,sug(vG),'grooves · '+J.name);
+      if(J.masks.patches){const vQ=pooled(j=>j===J?J.masks.patches:null,'photo');set(J.masks.patches,sug(vQ),'raised patches · '+J.name);}}
     const line=J.note.concat(parts.filter(x=>!/ 0(\.0)?$/.test(x))).join(', ');dbg.rules.push([J.name,J.ms,line]);rep.push(`${J.name}: ${line} mm²`);}
   for(const r of roles.values())for(const [o,mask] of r.faces)for(let t=0;t<mask.length;t++)if(mask[t])r.area+=A[o+t];
   S.roles=[...roles.values()].filter(r=>r.area>0);
