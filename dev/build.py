@@ -9,11 +9,18 @@ root = pathlib.Path(__file__).resolve().parent.parent
 page = root / "index.html"
 h = page.read_text(encoding="utf-8")
 dev = root / "dev"
+def ui_with_rules():
+    """rules.js lives inside ui.js's closure (it uses S, geoDist, pieceGeo, logS, tick): spliced in before the closing })();"""
+    ui = (dev / "ui.js").read_text(encoding="utf-8")
+    i = ui.rindex("})();")
+    return ui[:i] + (dev / "rules.js").read_text(encoding="utf-8") + "\n" + ui[i:]
+
+
 blocks = {
     "css": ("/*<spc-css>*/", "/*</spc-css>*/", (dev / "color.css").read_text(encoding="utf-8")),
     "html": ("<!--<spc-html>-->", "<!--</spc-html>-->", (dev / "color.html").read_text(encoding="utf-8")),
     "js": ("/*<spc-js>*/", "/*</spc-js>*/",
-           (dev / "color.js").read_text(encoding="utf-8") + "\n" + (dev / "ui.js").read_text(encoding="utf-8") + "\n" + (dev / "rules.js").read_text(encoding="utf-8")
+           (dev / "color.js").read_text(encoding="utf-8") + "\n" + ui_with_rules()
            + "\n" + (dev / "filaments.js").read_text(encoding="utf-8") + "\n" + (dev / "finder.js").read_text(encoding="utf-8")),
 }
 
