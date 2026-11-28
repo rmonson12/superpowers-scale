@@ -283,7 +283,10 @@ function renderRoles(){const box=q("spcRoles");if(!box)return;if(!S.roles||!S.ro
     const opts=C.PAL.map((f,j)=>`<option value="${j}"${j===fil?" selected":""}>${esc(C.fname(f))}${f.owned===false?" (not owned)":""}</option>`).join("");
     const sg=r.suggest>=0&&S.regions[r.suggest]?` · photos suggest ${C.rgb2hex(S.regions[r.suggest].rgb)}`:"";
     return `<div class="spc-reg" data-role="${i}"><i style="background:${fil>=0?C.PAL[fil].hex:'#888'}" title="filament"></i><select data-role="${i}"><option value="-1"${fil<0?" selected":""}>— as painted</option>${opts}</select><small>${esc(r.role)} · ${(100*r.area/tot).toFixed(1)}%${sg}</small></div>`;}).join("");
-  box.querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{const r=S.roles[+s.dataset.role],j=+s.value;if(j<0)return;
+  box.querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{const r=S.roles[+s.dataset.role],j=+s.value;
+    if(j<0){/* back to how it was painted before the role was set */
+      if(r.prev){for(const [o,mask,lab] of r.prev){let k=0;for(let t=0;t<mask.length;t++)if(mask[t])S.label[o+t]=lab[k++];}r.prev=null;r.region=-1;sumAreas();paint();renderRegions();renderRoles();}return;}
+    if(!r.prev)r.prev=r.faces.map(([o,mask])=>{const lab=[];for(let t=0;t<mask.length;t++)if(mask[t])lab.push(S.label[o+t]);return [o,mask,Int32Array.from(lab)];});
     let L=S.regions.findIndex(x=>x.fil===j&&!x.piping);if(L<0){L=S.regions.length;S.regions.push({id:L,rgb:C.hex2rgb(C.PAL[j].hex),fil:j,area:0,manual:true});}
     for(const [o,mask] of r.faces)for(let t=0;t<mask.length;t++)if(mask[t])S.label[o+t]=L;r.region=L;sumAreas();paint();renderRegions();renderRoles();}));}
 window._spcRules=sculptRules;window._spcRenderRoles=renderRoles;
