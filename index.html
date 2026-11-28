@@ -10188,7 +10188,7 @@ async function run(){
   await stepT('try pipingRidges active hid catch e cons');
   try{pipingRidges(active,hid);}catch(e){console.warn(e);(window._spcDbg=window._spcDbg||{}).pipingErr=String(e);}
   await stepT('_tr specks window _spcTrace window _spcT');
-  _tr('specks');(window._spcTrace=window._spcTrace||[]).push('regs:'+JSON.stringify(S.regions.map((r,i)=>[i,C.rgb2hex(r.rgb),r.fil,!!r.hair])));
+  _tr('specks');
   await stepT('if S lineF const rr for const pi in S li');
   if(S.lineF){const rr=[];for(const pi in S.lineF){const F=S.lineF[pi],o=S.offs[pi],n=F.ok.length,pl0=C.lab(...S.regions[F.P].rgb);let bad=0;for(let t=0;t<n;t++){const l=S.label[o+t];if(l<0||F.ok[t]||(F.bl&&F.bl[t]))continue;if(C.dE(C.lab(...S.regions[l].rgb),pl0)<18)bad++;}rr.push(S.parts[pi].name.slice(-12)+":"+bad);}(window._spcDbg=window._spcDbg||{}).lineBad=rr;
     /* those go back to the paint round them */
@@ -12737,7 +12737,7 @@ async function solveLabels(active,hid,photo,Lraw){
           for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!vis[u])continue;const we=wE[t*3+e];
             if(idx[u]<0){if(lab[u]!==a)ca+=we;if(lab[u]!==b)cb+=we;}else if(u>t){eu.push(k);ev.push(idx[u]);ew.push(we);}}
           const m=Math.min(ca,cb);sc[k]=cb-m;tc[k]=ca-m;}
-        const tc0=Date.now(),side=minCut(N,sc,tc,eu,ev,ew);if(window._spcTrace)window._spcTrace(p.name,a,b,N,eu.length,Date.now()-tc0);
+        const tc0=Date.now(),side=minCut(N,sc,tc,eu,ev,ew);
         for(let k=0;k<N;k++){const t=nodes[k],L=side[k]?a:b;if(L!==lab[t]){lab[t]=L;changed++;}}
         await tick();}
       flips+=changed;if(!changed)break;}
