@@ -270,7 +270,10 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
       if(J.masks.patches){const vQ=pooled(j=>j===J?J.masks.patches:null,'photo');set(J.masks.patches,sug(vQ),'raised patches · '+J.name);}}
     const line=J.note.concat(parts.filter(x=>!/ 0(\.0)?$/.test(x))).join(', ');dbg.rules.push([J.name,J.ms,line]);rep.push(`${J.name}: ${line} mm²`);}
   for(const r of roles.values())for(const [o,mask] of r.faces)for(let t=0;t<mask.length;t++)if(mask[t])r.area+=A[o+t];
-  S.roles=[...roles.values()].filter(r=>r.area>0);
+  /* the panel lists what this figure has: the lines and patches read off every piece, and a figure-type role (bands,
+     caps, trunks, belt, helmet, face, eyes, hair, emblem) only when the photos read a distinct paint for it — a figure
+     with no feathers or medallion never shows those rows */
+  S.roles=[...roles.values()].filter(r=>r.area>0&&(/^(piping|grooves|raised patches) · /.test(r.role)||r.suggest>=0));
   return rep;
 }
 /* ---- the roles panel ---- */
