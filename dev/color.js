@@ -67,6 +67,9 @@ function loadPalette(){
   const okHex=h=>typeof h==="string"&&/^#?[0-9a-fA-F]{6}$/.test(h);
   for(const p of PAL){if(okHex(p.hex)){if(p.hex[0]!=="#")p.hex="#"+p.hex;continue;}
     const src=OWNED.find(f=>k(f)===k(p))||(typeof LIB!=="undefined"?LIB.find(f=>k(f)===k(p)):null);if(src&&okHex(src.hex))p.hex=src.hex[0]==="#"?src.hex:"#"+src.hex;}
+  /* one entry per filament: duplicates of the same vendor, type and colour (from older saves) are folded, the owned one kept */
+  const seen=new Map(),out=[];for(const p of PAL){const key=k(p);const i=seen.get(key);if(i==null){seen.set(key,out.length);out.push(p);}else if(out[i].owned===false&&p.owned!==false)out[i]=p;}
+  PAL=out;
 }
 function savePalette(){try{localStorage.setItem(LS_PAL,JSON.stringify(PAL));}catch(e){}}
 let CATALOG=null;
