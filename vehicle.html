@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Convert a DC Who's Who listed height into the millimetres needed to model a custom action figure at Kenner Super Powers scale. Super Powers is exactly 1:16, so every real-world inch is 1.5875 mm.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230B3E86'/%3E%3Cg stroke='%23F5B914' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='16' y1='12' x2='16' y2='52'/%3E%3Cline x1='16' y1='18' x2='40' y2='18'/%3E%3Cline x1='16' y1='46' x2='40' y2='46'/%3E%3C/g%3E%3Cline x1='16' y1='32' x2='48' y2='32' stroke='%23E22B31' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Super Powers Scale Bench">
+<meta property="og:description" content="Convert a DC Who's Who listed height into the millimetres needed to model a custom action figure at Kenner Super Powers scale. Super Powers is exactly 1:16, so every real-world inch is 1.5875 mm.">
+<meta name="twitter:card" content="summary">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0}</style>
+<title>Vehicle Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Palette follows the Kenner Super Powers Collection cardback: deep blue
+   starfield, red logo block, gold starburst. Red carries the figure numbers,
+   blue carries the measuring rule, gold flags what to leave out. */
+:root{
+  --sp-red:#C8161D; --sp-gold:#F5B914; --sp-blue:#0A4E9B; --stripe-blue:#1E7BD6;
+  --ink:#101A2B; --paper:#EDF1F8; --surface:#FFFFFF; --sunken:#E3E9F4;
+  --line:#C2CCDF; --line-soft:#DCE3EF;
+  --text:#101A2B; --text-2:#455575; --text-3:#73819F;
+  --accent:#C8161D; --accent-bright:#E22B31; --accent-wash:#FCEAEA;
+  --rule:#0A4E9B; --rule-wash:#E2ECFA;
+  --gold:#8A6512; --gold-wash:#FDF3D6; --gold-line:#E8B92E;
+  --good:#0A4E9B; --warn:#8A6512; --est:#5F6D8C; --neutral:#5F6D8C;
+  --mast:#0B3E86; --mast-2:#0A356F; --mast-text:#FFFFFF; --mast-text-2:#B9CDEC;
+  --shadow:0 1px 2px rgba(16,26,43,.07),0 8px 24px -12px rgba(16,26,43,.22);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --sp-red:#FF6B63; --sp-gold:#F7C948; --sp-blue:#5AA6F0; --stripe-blue:#5AA6F0;
+    --ink:#EDF1F8; --paper:#080D18; --surface:#131B2B; --sunken:#0A1220;
+    --line:#2B3648; --line-soft:#1F2938;
+    --text:#E8EDF6; --text-2:#A2AFC8; --text-3:#7A879F;
+    --accent:#FF6B63; --accent-bright:#FF867E; --accent-wash:#2C1417;
+    --rule:#5AA6F0; --rule-wash:#0E1F35;
+    --gold:#F7C948; --gold-wash:#2A2211; --gold-line:#D2A438;
+    --good:#5AA6F0; --warn:#F7C948; --est:#93A2BE; --neutral:#93A2BE;
+    --mast:#0A2C5E; --mast-2:#08244D; --mast-text:#FFFFFF; --mast-text-2:#A9C2E6;
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 8px 24px -12px rgba(0,0,0,.75);
+  }
+}
+:root[data-theme="dark"]{
+  --sp-red:#FF6B63; --sp-gold:#F7C948; --sp-blue:#5AA6F0; --stripe-blue:#5AA6F0;
+  --ink:#EDF1F8; --paper:#080D18; --surface:#131B2B; --sunken:#0A1220;
+  --line:#2B3648; --line-soft:#1F2938;
+  --text:#E8EDF6; --text-2:#A2AFC8; --text-3:#7A879F;
+  --accent:#FF6B63; --accent-bright:#FF867E; --accent-wash:#2C1417;
+  --rule:#5AA6F0; --rule-wash:#0E1F35;
+  --gold:#F7C948; --gold-wash:#2A2211; --gold-line:#D2A438;
+  --good:#5AA6F0; --warn:#F7C948; --est:#93A2BE; --neutral:#93A2BE;
+  --mast:#0A2C5E; --mast-2:#08244D; --mast-text:#FFFFFF; --mast-text-2:#A9C2E6;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 8px 24px -12px rgba(0,0,0,.75);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--text);
+  font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+h1,h2,h3,.cond{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.lbl{
+  font-family:"IBM Plex Sans Condensed",sans-serif;font-size:11px;font-weight:600;
+  letter-spacing:.13em;text-transform:uppercase;color:var(--text-3);
+}
+</style>
+
+<style>
+/* ---- masthead: the cardback band ---- */
+.mast{background:linear-gradient(180deg,var(--mast) 0%,var(--mast-2) 100%);
+  border-bottom:4px solid transparent;
+  border-image:linear-gradient(90deg,var(--sp-red) 0 33.34%,var(--sp-gold) 33.34% 66.67%,var(--stripe-blue) 66.67% 100%) 1}
+.mast-in{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;padding:26px 0 22px}
+h1{margin:0;font-size:clamp(26px,3.4vw,38px);font-weight:700;letter-spacing:-.015em;line-height:1.05;
+  text-wrap:balance;color:var(--mast-text);text-transform:uppercase}
+h1 em{font-style:normal;color:var(--sp-gold)}
+.sub{margin:8px 0 0;color:var(--mast-text-2);font-size:14px;max-width:62ch}
+.anchor{display:flex;gap:0;border:1px solid rgba(255,255,255,.22);border-radius:3px;overflow:hidden;
+  background:rgba(255,255,255,.07)}
+.anchor div{padding:8px 14px;border-right:1px solid rgba(255,255,255,.18)}
+.anchor div:last-child{border-right:0;background:var(--sp-gold)}
+.anchor b{display:block;font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;
+  font-variant-numeric:tabular-nums;color:var(--mast-text)}
+.anchor div:last-child b{color:#1A1204}
+.anchor span{font-size:10px;letter-spacing:.11em;text-transform:uppercase;color:var(--mast-text-2);font-weight:600}
+.anchor div:last-child span{color:#5A4409}
+
+/* ---- layout ---- */
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;padding:28px 0 40px;align-items:start}
+@media(max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow)}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;
+  border-bottom:1px solid var(--line-soft)}
+.card-b{padding:16px}
+
+/* ---- controls ---- */
+.ctrl{display:grid;gap:14px}
+.field{display:grid;gap:5px}
+select,input[type=text],input[type=number]{
+  width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:3px;
+  background:var(--surface);color:var(--text);font-size:14px;
+  font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
+}
+select{font-family:"IBM Plex Sans",sans-serif}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--rule);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--accent-bright)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ---- readout ---- */
+.readout{padding:18px 16px;background:var(--sunken);border-bottom:1px solid var(--line-soft)}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big b{font-family:"IBM Plex Mono",monospace;font-size:clamp(34px,5vw,50px);font-weight:600;
+  letter-spacing:-.03em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.big i{font-style:normal;font-size:17px;color:var(--text-3);font-weight:500}
+.big-cap{margin-top:6px;color:var(--text-2);font-size:13px}
+.math{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);
+  font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--text-2);line-height:1.9}
+.math span{color:var(--text)} .math .neg{color:var(--accent)} .math .pos{color:var(--rule)}
+
+/* two large figures: what you build to, and what it measures overall */
+.heroes{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-start}
+.hero{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hero.total{padding-left:18px;border-left:3px solid var(--gold-line)}
+@media(max-width:560px){.hero.total{padding-left:0;padding-top:12px;
+  border-left:0;border-top:3px solid var(--gold-line);width:100%}}
+.hero.total .big b{color:var(--gold)}
+.herolbl{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:11px;font-weight:600;
+  letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)}
+.hero.total .herolbl{color:var(--gold)}
+
+/* the height stack -- body, heel, topper */
+.stack{margin-top:12px;display:grid;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:3px;overflow:hidden}
+.srow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  padding:7px 11px;background:var(--surface);font-size:13px}
+.srow span{display:flex;flex-direction:column;line-height:1.3}
+.srow i{font-style:normal;font-size:11px;color:var(--text-3)}
+.srow b{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;font-weight:600}
+.srow.body b{color:var(--text)}
+.srow.heel b{color:var(--rule)}
+.srow.heel{border-left:3px solid var(--rule)}
+.srow.top b{color:var(--gold)}
+.srow.top{border-left:3px solid var(--gold-line)}
+.srow.silo{background:var(--sunken)} .srow.silo b{color:var(--accent)}
+tr.heelrow td{color:var(--rule)} tr.heelrow td:first-child{font-weight:600}
+.hint{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--text-3);opacity:.85}
+
+/* ---- chips: blue verified, red asserted, gold caution, slate aggregated ---- */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:2px;
+  font-family:"IBM Plex Sans Condensed",sans-serif;font-size:10.5px;font-weight:600;
+  letter-spacing:.1em;text-transform:uppercase;border:1px solid currentColor}
+.chip.canon{color:var(--rule);background:var(--rule-wash)}
+.chip.builder{color:var(--accent);background:var(--accent-wash)}
+.chip.check{color:var(--gold);background:var(--gold-wash)}
+.chip.web,.chip.estimate{color:var(--neutral)}
+.chip.disputed{color:#FFFFFF;background:var(--accent-bright);border-color:var(--accent-bright)}
+
+/* gold caution stripe -- what to leave out of the measurement */
+.excl{display:flex;gap:9px;align-items:flex-start;margin-top:12px;padding:10px 12px;
+  background:var(--gold-wash);border-left:3px solid var(--gold-line);border-radius:2px;font-size:13px}
+.excl b{font-family:"IBM Plex Sans Condensed",sans-serif;letter-spacing:.02em;color:var(--gold)}
+
+/* ---- landmark table ---- */
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-family:"IBM Plex Sans Condensed",sans-serif;font-size:10.5px;font-weight:600;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);padding:0 0 7px;border-bottom:1px solid var(--line)}
+th.r,td.r{text-align:right}
+td{padding:6px 0;border-bottom:1px solid var(--line-soft)}
+td.r{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;font-weight:500}
+tr.pivot td{color:var(--rule)} tr.pivot td:first-child{font-weight:600}
+tr.crown td{color:var(--accent);font-weight:600}
+.tablewrap{overflow-x:auto}
+
+/* ---- ruler ---- */
+.rulercard{position:sticky;top:16px}
+@media(max-width:900px){.rulercard{position:static}}
+#ruler{display:block;width:100%;height:auto}
+
+/* the standalone build has no [hidden] reset, and display:flex would win */
+[hidden]{display:none!important}
+
+/* ---- measure from reference art ---- */
+.measure{margin:0 0 28px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:22px;align-items:start}
+@media(max-width:820px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.drop{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;
+  padding:34px 20px;border:2px dashed var(--line);border-radius:5px;cursor:pointer;
+  background:var(--sunken);transition:border-color .12s,background .12s}
+.drop:hover,.drop:focus-visible,.drop.over{border-color:var(--rule);background:var(--rule-wash)}
+.drop b{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:15px}
+.drop span{font-size:12.5px;color:var(--text-2);max-width:46ch;line-height:1.5}
+.stage{position:relative;border:1px solid var(--line);border-radius:4px;overflow:hidden;
+  background:var(--sunken);line-height:0}
+#cv{display:block;max-width:100%;touch-action:none;cursor:ns-resize}
+.mhelp{margin:0 0 12px;font-size:12.5px;color:var(--text-2);line-height:1.55}
+.mhelp b{color:var(--text)}
+.mrows{display:grid;gap:5px;margin-bottom:14px}
+.mrow{display:flex;gap:8px;font-size:12.5px;padding-left:9px;border-left:3px solid var(--line)}
+.mrow span{display:flex;flex-direction:column;line-height:1.3}
+.mrow i{font-style:normal;font-size:11px;color:var(--text-3)}
+.mrow.top{border-left-color:var(--gold-line)}
+.mrow.crown{border-left-color:var(--accent-bright)}
+.mrow.heel{border-left-color:var(--rule)}
+.mrow.floor{border-left-color:var(--text)}
+.mout{display:grid;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);
+  border-radius:3px;overflow:hidden;margin-bottom:12px}
+.mout:empty{display:none}
+.mwarn{padding:9px 11px;background:var(--gold-wash);color:var(--gold);font-size:12.5px}
+.mbtns{display:flex;gap:8px}
+.mbtns .catbtn:disabled{opacity:.45;cursor:not-allowed}
+#mapply:not(:disabled){background:var(--rule);border-color:var(--rule);color:#fff}
+
+
+.fout{display:grid;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);
+  border-radius:3px;overflow:hidden;margin-top:14px}
+.fout:empty{display:none}
+.frow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  padding:6px 11px;background:var(--sunken)}
+.fl{font-family:"IBM Plex Sans Condensed",sans-serif;font-size:10.5px;font-weight:600;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.fn{font-size:11.5px;color:var(--text-3);font-family:"IBM Plex Mono",monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fdl:not(:disabled){background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---- converter ---- */
+.conv{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:0 0 48px}
+@media(max-width:760px){.conv{grid-template-columns:1fr}}
+.refrow{display:flex;justify-content:space-between;gap:12px;padding:7px 0;
+  border-bottom:1px solid var(--line-soft);font-size:13.5px}
+.refrow:last-child{border-bottom:0}
+.refrow b{font-family:"IBM Plex Mono",monospace;font-weight:500;color:var(--rule);font-variant-numeric:tabular-nums}
+.refrow span{color:var(--text-2)}
+.catbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.catbtn{padding:4px 10px;border:1px solid var(--line);background:var(--surface);color:var(--text-2);
+  border-radius:2px;cursor:pointer;font-family:"IBM Plex Sans Condensed",sans-serif;font-size:11px;
+  font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.catbtn[aria-pressed=true]{background:var(--rule);border-color:var(--rule);color:#FFFFFF}
+
+.reflist{max-height:270px;overflow-y:auto}
+
+/* ---- rules footer ---- */
+.rules{border-top:4px solid transparent;
+  border-image:linear-gradient(90deg,var(--stripe-blue) 0 33.34%,var(--sp-gold) 33.34% 66.67%,var(--sp-red) 66.67% 100%) 1;
+  background:var(--surface);padding:30px 0 44px}
+.rule-n{display:inline-block;font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;
+  letter-spacing:.12em;color:#FFFFFF;background:var(--accent);padding:2px 8px;border-radius:2px}
+.rules-g{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:760px){.rules-g{grid-template-columns:1fr}}
+.rules h3{margin:8px 0 6px;font-size:17px;font-weight:600}
+.rules p{margin:0;color:var(--text-2);font-size:14px;max-width:60ch}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+
+</head>
+<body>
+<header class="mast"><div class="wrap mast-in">
+  <div>
+    <h1>Vehicle <em>Bench</em></h1>
+    <p class="sub">Size a cockpit to the figures that must sit in it. Overall length is the easy half &mdash; the fit that decides a build is seat depth, footwell and head clearance.</p>
+  </div>
+  <div class="anchor">
+    <div><span>Scale</span><b>1:16</b></div>
+    <div><span>Per real inch</span><b>1.5875 mm</b></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+<div class="bench">
+  <div>
+    <div class="card">
+      <div class="card-h"><span class="lbl">Cockpit envelope</span><span id="driver"></span></div>
+      <div class="readout">
+        <div class="big"><b id="hero">—</b><i>mm minimum cabin length</i></div>
+        <div class="big-cap" id="herocap"></div>
+        <div class="excl" id="warn"></div>
+      </div>
+      <div class="card-b">
+        <div class="ctrl">
+          <div class="row2">
+            <div class="field">
+              <label class="lbl" for="fh">Your figure (in)</label>
+              <input id="fh" type="number" step="0.5" min="12" max="200" value="72">
+            </div>
+            <div class="field">
+              <label class="lbl" for="vh">Vintage Kenner figure (mm)</label>
+              <input id="vh" type="number" step="0.05" min="20" max="400" value="120.65">
+            </div>
+          </div>
+          <div class="field">
+            <label class="lbl" for="seats">Seating</label>
+            <select id="seats">
+              <option value="1">1 seat</option>
+              <option value="2r">2 &mdash; side by side</option>
+              <option value="2t" selected>2 &mdash; tandem (fore/aft)</option>
+              <option value="4">4 &mdash; 2 front, 2 rear</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="lbl" for="clear">Head clearance above crown &mdash; <span class="mono" id="clearv">3.0</span> mm</label>
+            <input id="clear" type="range" min="0" max="10" step="0.5" value="3">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-h"><span class="lbl">Seated envelope &mdash; build to these</span></div>
+      <div class="card-b tablewrap">
+        <table><thead><tr><th>Dimension</th><th class="r">Yours</th><th class="r">Vintage</th><th class="r">Build to</th></tr></thead>
+        <tbody id="env"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="card-h"><span class="lbl">Any real-world dimension at 1:16</span></div>
+      <div class="card-b">
+        <div class="row2">
+          <div class="field">
+            <label class="lbl" for="rin">Real size (inches)</label>
+            <input id="rin" type="number" step="1" value="225">
+          </div>
+          <div class="field">
+            <label class="lbl" for="rpick">Or pick a reference</label>
+            <select id="rpick"></select>
+          </div>
+        </div>
+        <div class="big" style="margin-top:14px"><b id="rmm" style="font-size:34px">—</b><i>mm</i></div>
+        <div class="big-cap" id="rcap"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card rulercard">
+    <div class="card-h"><span class="lbl">Side elevation</span></div>
+    <div class="card-b"><svg id="pod" viewBox="0 0 300 420" role="img"
+      aria-label="Side elevation of a seated figure in a cockpit, with the governing dimensions marked"></svg></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:40px">
+  <div class="card-h"><span class="lbl">Reference dimensions at 1:16</span></div>
+  <div class="card-b">
+    <div class="catbtns" id="cats"></div>
+    <div class="reflist" id="refs"></div>
+  </div>
+</div>
+</main>
+
+<footer class="rules"><div class="wrap"><div class="rules-g">
+  <div>
+    <div class="rule-n">RULE 01</div>
+    <h3>Seat both figures, not the taller one by accident</h3>
+    <p>A vintage Kenner figure and a printed 6&nbsp;ft character are not the same height. Every dimension here is built to whichever of the two needs more room, so a cockpit sized from your own print does not turn out too tight for a vintage figure sitting beside it.</p>
+  </div>
+  <div>
+    <div class="rule-n">RULE 02</div>
+    <h3>Give the feet more room than the maths says</h3>
+    <p>A figure's leg does not fold like a person's. Hips rotate, knees may not bend at all, and a rigid leg needs its full footwell length whatever the seat does. Where a footwell is short, lengthen the footwell rather than cramping the figure.</p>
+  </div>
+</div></div></footer>
+
+<script>
+/* Vehicle Bench — cockpit sizing at Super Powers scale (1:16).
+   Same constant as the figure bench: 25.4 / 16 = 1.5875 mm per real inch. */
+const SCALE = 16, MMIN = 25.4, K = MMIN / SCALE;
+const $ = id => document.getElementById(id);
+const f2 = v => (Math.round((v + Number.EPSILON * Math.abs(v)) * 100) / 100).toFixed(2);
+const ftin = i => `${Math.floor(Math.round(i) / 12)}'${Math.round(i) % 12}"`;
+
+/* Seated anthropometry as fractions of standing height. Standard ratios: the
+   figure bench's landmarks are for a figure stood up, these are for one sat down. */
+const SEATED = [
+  ["Seat depth (buttock to knee)",     0.250, "depth"],
+  ["Usable seat pan (to popliteal)",   0.201, "depth"],
+  ["Footwell length (knee to sole)",   0.285, "depth"],
+  ["Seat surface off floor",           0.247, "height"],
+  ["Knee top off floor",               0.285, "height"],
+  ["Seated height (pan to crown)",     0.520, "height"],
+  ["Shoulder breadth",                 0.225, "width"],
+  ["Hip breadth seated",               0.191, "width"],
+  ["Elbow to elbow",                   0.250, "width"],
+];
+
+let REF = [];
+
+function model() {
+  const fin = parseFloat($("fh").value) || 0;
+  const mine = fin * K;                        // your figure, mm standing
+  const vint = parseFloat($("vh").value) || 0; // vintage figure, mm standing
+  const head = parseFloat($("clear").value) || 0;
+  const drive = Math.max(mine, vint);          // build to whichever needs more room
+  return { fin, mine, vint, head, drive, seats: $("seats").value };
+}
+
+function cabinLength(m) {
+  /* Fore/aft room one occupant needs: seat depth + footwell, plus the seat back. */
+  const one = m.drive * (0.250 + 0.285) + 6;
+  return m.seats === "2t" ? one * 2 - 4 : m.seats === "4" ? one * 2 - 4 : one;
+}
+
+function render() {
+  const m = model();
+  $("clearv").textContent = m.head.toFixed(1);
+
+  const len = cabinLength(m);
+  $("hero").textContent = f2(len);
+  const rows = m.seats === "2t" || m.seats === "4" ? "two rows" : "one row";
+  $("herocap").textContent =
+    `${rows} · your figure ${f2(m.mine)} mm · vintage ${f2(m.vint)} mm · `
+    + `canopy ${f2(m.drive * 0.520 + m.drive * 0.247 + m.head)} mm above the floor`;
+
+  const taller = m.vint > m.mine ? "vintage Kenner" : "your print";
+  const gap = Math.abs(m.vint - m.mine);
+  $("driver").innerHTML = `<span class="chip">drives: ${taller}</span>`;
+  $("warn").innerHTML = gap < 0.5
+    ? `<span>Both figures are within ${f2(gap)} mm, so either one sizes the cabin.</span>`
+    : `<b>Sized to the ${taller}:</b><span> it is ${f2(gap)} mm taller, so a cabin built to the `
+      + `other would be tight by that much at every dimension below.</span>`;
+
+  $("env").innerHTML = SEATED.map(([label, frac]) => {
+    const a = m.mine * frac, b = m.vint * frac, build = Math.max(a, b);
+    return `<tr><td>${label}</td><td class="r">${f2(a)}</td><td class="r">${f2(b)}</td>`
+         + `<td class="r" style="color:var(--accent);font-weight:600">${f2(build)} mm</td></tr>`;
+  }).join("");
+
+  draw(m);
+}
+
+function draw(m) {
+  /* Asymmetric padding: the top carries two stacked dimension rows and the
+     right carries the vertical ones, so they get room the other sides don't. */
+  const svg = $("pod"), W = 320, H = 430;
+  const padL = 22, padR = 66, padT = 52, padB = 34;
+  const H_ = m.drive;
+  const pan = H_ * 0.247, knee = H_ * 0.285;
+  const seatDepth = H_ * 0.250, foot = H_ * 0.285;
+  const crown = pan + H_ * 0.520, canopy = crown + m.head;
+  const totalL = seatDepth + foot + 6, totalH = canopy;
+  const s = Math.min((W - padL - padR) / totalL, (H - padT - padB) / totalH);
+  const x0 = padL, y0 = H - padB;
+  const X = v => x0 + v * s, Y = v => y0 - v * s;
+  const c = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const line = c("--line"), tx3 = c("--text-3"),
+        acc = c("--accent-bright") || c("--accent"),
+        rl = c("--rule") || acc, tx = c("--text");
+  const MONO = "IBM Plex Mono,monospace";
+
+  let g = "";
+  const hbar = (a, b, y, label) => {
+    g += `<line x1="${X(a)}" y1="${y}" x2="${X(b)}" y2="${y}" stroke="${rl}" stroke-width="1"/>`;
+    g += `<line x1="${X(a)}" y1="${y - 3}" x2="${X(a)}" y2="${y + 3}" stroke="${rl}"/>`;
+    g += `<line x1="${X(b)}" y1="${y - 3}" x2="${X(b)}" y2="${y + 3}" stroke="${rl}"/>`;
+    g += `<text x="${(X(a) + X(b)) / 2}" y="${y - 5}" font-size="8.5" fill="${rl}"
+          font-family="${MONO}" text-anchor="middle">${label}</text>`;
+  };
+  const vbar = (a, b, x, label) => {
+    g += `<line x1="${x}" y1="${Y(a)}" x2="${x}" y2="${Y(b)}" stroke="${rl}" stroke-width="1"/>`;
+    g += `<line x1="${x - 3}" y1="${Y(a)}" x2="${x + 3}" y2="${Y(a)}" stroke="${rl}"/>`;
+    g += `<line x1="${x - 3}" y1="${Y(b)}" x2="${x + 3}" y2="${Y(b)}" stroke="${rl}"/>`;
+    g += `<text x="${x + 6}" y="${(Y(a) + Y(b)) / 2 + 3}" font-size="8.5" fill="${rl}"
+          font-family="${MONO}">${label}</text>`;
+  };
+
+  /* cabin box and floor */
+  g += `<rect x="${X(0)}" y="${Y(canopy)}" width="${totalL * s}" height="${canopy * s}"
+        fill="none" stroke="${line}" stroke-width="1.2"/>`;
+  g += `<line x1="${X(0) - 8}" y1="${Y(0)}" x2="${X(totalL) + 8}" y2="${Y(0)}"
+        stroke="${tx}" stroke-width="1.8"/>`;
+
+  /* seat back and pan */
+  g += `<path d="M ${X(0)} ${Y(crown)} L ${X(0)} ${Y(pan)} L ${X(seatDepth)} ${Y(pan)}"
+        fill="none" stroke="${tx3}" stroke-width="2.4" stroke-linejoin="round"/>`;
+
+  /* seated figure: head, torso, thigh, shin */
+  const hipX = X(seatDepth * 0.22), hipY = Y(pan);
+  const headR = H_ * 0.042 * s, headCY = Y(crown) + headR;
+  g += `<path d="M ${hipX} ${hipY} L ${hipX} ${headCY}" stroke="${acc}" stroke-width="4.5"
+        stroke-linecap="round" fill="none" opacity=".92"/>`;
+  g += `<circle cx="${hipX}" cy="${headCY}" r="${headR}" fill="${acc}" opacity=".92"/>`;
+  g += `<path d="M ${hipX} ${hipY} L ${X(seatDepth)} ${Y(knee)} L ${X(seatDepth + foot)} ${Y(0)}"
+        fill="none" stroke="${acc}" stroke-width="5" stroke-linejoin="round"
+        stroke-linecap="round" opacity=".92"/>`;
+
+  /* canopy line, then the two stacked dimension rows above it */
+  g += `<line x1="${X(0)}" y1="${Y(canopy)}" x2="${X(totalL)}" y2="${Y(canopy)}"
+        stroke="${acc}" stroke-width="1.8"/>`;
+  hbar(0, seatDepth, padT - 22, f2(seatDepth));
+  hbar(seatDepth, seatDepth + foot, padT - 22, f2(foot));
+  g += `<text x="${X(0)}" y="${padT - 40}" font-size="8" fill="${tx3}"
+        font-family="IBM Plex Sans Condensed,sans-serif" letter-spacing="1.2"
+        font-weight="600">SEAT · FOOTWELL</text>`;
+  g += `<text x="${X(totalL)}" y="${Y(canopy) - 6}" font-size="8.5" fill="${acc}"
+        font-family="IBM Plex Sans Condensed,sans-serif" letter-spacing="1"
+        font-weight="600" text-anchor="end">CANOPY ${f2(canopy)}</text>`;
+
+  /* vertical dimensions, stepped so they never share an x */
+  vbar(0, pan, X(totalL) + 10, f2(pan));
+  vbar(pan, crown, X(totalL) + 30, f2(crown - pan));
+
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* reference table */
+function refs() {
+  const cats = [...new Set(REF.map(r => r.c))];
+  if (!$("cats").dataset.init) {
+    $("cats").dataset.init = "1";
+    $("cats").dataset.active = cats[0];
+  }
+  const active = $("cats").dataset.active;
+  $("cats").innerHTML = cats.map(c =>
+    `<button class="catbtn" data-c="${c}" aria-pressed="${c === active}">${c}</button>`).join("");
+  $("refs").innerHTML = REF.filter(r => r.c === active).map(r =>
+    `<div class="refrow"><span>${r.i}</span><b>${f2(r.v * K)} mm</b></div>`).join("");
+  $("cats").querySelectorAll(".catbtn").forEach(b =>
+    b.addEventListener("click", () => { $("cats").dataset.active = b.dataset.c; refs(); }));
+}
+
+function conv() {
+  const v = parseFloat($("rin").value) || 0, mm = v * K;
+  $("rmm").textContent = f2(mm);
+  $("rcap").textContent = `${v} in (${ftin(v)}) real · ${(mm / MMIN).toFixed(3)} in at scale · ${f2(mm / 10)} cm`;
+}
+
+fetch("reference.csv").then(r => r.ok ? r.text() : Promise.reject())
+  .then(t => {
+    const [h, ...lines] = t.trim().split("\n");
+    const col = h.split(",");
+    REF = lines.map(l => {
+      const p = l.split(",");
+      return { c: p[col.indexOf("category")], i: p[col.indexOf("item")], v: +p[col.indexOf("real_in")] };
+    }).filter(r => r.i && !isNaN(r.v));
+    refs();
+    $("rpick").innerHTML = `<option value="">—</option>` + REF.map(r =>
+      `<option value="${r.v}">${r.i} (${r.v}in)</option>`).join("");
+  })
+  .catch(() => { $("refs").innerHTML = `<div class="refrow"><span>reference.csv not loaded</span></div>`; });
+
+["fh", "vh", "clear", "seats"].forEach(id => $(id).addEventListener("input", render));
+$("rin").addEventListener("input", conv);
+$("rpick").addEventListener("change", e => {
+  if (e.target.value) { $("rin").value = e.target.value; conv(); }
+});
+render(); conv();
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => draw(model()));
+
+</script>
+</body>
+</html>
