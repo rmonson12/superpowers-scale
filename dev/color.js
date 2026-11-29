@@ -63,6 +63,10 @@ function loadPalette(){
   /* filaments added to the shelf since the palette was saved join it */
   const k=f=>(f.vendor||"")+"|"+(f.type||"")+"|"+f.color;for(const f of OWNED)if(!PAL.some(p=>k(p)===k(f)))PAL.push({...f});
   for(const f of OWNED)for(const fl of ['skin','hairFil'])if(f[fl]){const p=PAL.find(p=>k(p)===k(f));if(p)p[fl]=true;}
+  /* a saved entry with no usable colour (it would paint black) takes the colour of the same filament on the shelf or in the library */
+  const okHex=h=>typeof h==="string"&&/^#?[0-9a-fA-F]{6}$/.test(h);
+  for(const p of PAL){if(okHex(p.hex)){if(p.hex[0]!=="#")p.hex="#"+p.hex;continue;}
+    const src=OWNED.find(f=>k(f)===k(p))||(typeof LIB!=="undefined"?LIB.find(f=>k(f)===k(p)):null);if(src&&okHex(src.hex))p.hex=src.hex[0]==="#"?src.hex:"#"+src.hex;}
 }
 function savePalette(){try{localStorage.setItem(LS_PAL,JSON.stringify(PAL));}catch(e){}}
 let CATALOG=null;

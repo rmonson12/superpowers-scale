@@ -23,14 +23,22 @@ const saveSet=()=>{try{
 /* ---------- palette panel ---------- */
 const palLab=()=>C.PAL.map(f=>C.labHex(f.hex));
 window._spcRenderPal=()=>renderPal();
+/* filament dropdowns: grouped by type, PLA Basic first, colours in alphabetical order; `near` puts the closest matches on top */
+function filOptions(sel,near){const rank=f=>{const t=(f.type||"").toLowerCase();return t==="pla basic"?0:t.startsWith("pla matte")?1:t.startsWith("pla silk")?2:t.startsWith("pla")?3:4;};
+  const lab=(j,extra)=>`<option value="${j}"${j===sel?" selected":""}>${esc(C.fname(C.PAL[j]))}${C.PAL[j].owned===false?" (not owned)":C.PAL[j].order?" (on order)":""}${extra||""}</option>`;
+  let out="";if(near&&near.length)out+=`<optgroup label="Closest match">`+near.map(([j,d])=>lab(j,` · ΔE ${d.toFixed(0)}`)).join("")+`</optgroup>`;
+  const idx=C.PAL.map((f,j)=>j).sort((a,b)=>{const fa=C.PAL[a],fb=C.PAL[b];return rank(fa)-rank(fb)||(fa.type||"").localeCompare(fb.type||"")||(fa.vendor||"").localeCompare(fb.vendor||"")||(fa.color||"").localeCompare(fb.color||"");});
+  let g=null;for(const j of idx){const f=C.PAL[j],gn=(f.vendor&&f.vendor!=="Bambu Lab"?f.vendor+" ":"")+(f.type||"other");if(gn!==g){if(g!==null)out+="</optgroup>";out+=`<optgroup label="${esc(gn)}">`;g=gn;}out+=lab(j);}
+  if(g!==null)out+="</optgroup>";return out;}
+window._spcFilOptions=filOptions;
 function renderPal(){
   q("spcPalN").textContent=`(${C.PAL.length})`;
   q("spcPal").innerHTML=C.PAL.map((f,i)=>`<div class="spc-pf"><i style="background:${f.hex}"></i><span>${esc(C.fname(f))}${f.owned===false?" <em>not owned</em>":f.order?" <em>on order</em>":""}</span><button data-i="${i}" title="Remove">×</button></div>`).join("");
   q("spcPal").querySelectorAll("button").forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i; if(S.regions.some(r=>r.fil===i)){log("That filament is in use by a region. Change the region first.",true);return;}
     C.PAL.splice(i,1); S.regions.forEach(r=>{if(r.fil>i)r.fil--;}); C.savePalette(); renderPal(); renderRegions();});
-  q("spcBrush").innerHTML=C.PAL.map((f,i)=>`<option value="${i}">${esc(C.fname(f))}</option>`).join("");
-  {const sel=q("spcPiping");if(sel){const cur=sel.value;sel.innerHTML=`<option value="-1">none</option>`+C.PAL.map((f,i)=>`<option value="${i}">${esc(C.fname(f))}</option>`).join("");sel.value=cur||"-1";if(sel.selectedIndex<0)sel.value="-1";}}
+  q("spcBrush").innerHTML=filOptions(+q("spcBrush").value||0);
+  {const sel=q("spcPiping");if(sel){const cur=sel.value;sel.innerHTML=`<option value="-1">none</option>`+filOptions(-1);sel.value=cur||"-1";if(sel.selectedIndex<0)sel.value="-1";}}
 }
 function addPal(f){const i=C.PAL.findIndex(p=>p.hex===f.hex&&C.fname(p)===C.fname(f));if(i>=0)return i;C.PAL.push(f);C.savePalette();renderPal();return C.PAL.length-1;}
 q("spcPal").parentElement.addEventListener("toggle",async e=>{if(!e.target.open||q("spcCatL").children.length)return;
@@ -3360,7 +3368,7 @@ function renderRegions(){
   const tot=S.regions.reduce((s,r)=>s+r.area,0)||1, PL=palLab();
   box.innerHTML=S.regions.map((r,i)=>{ if(r.area<=0)return "";
     const l=C.lab(...r.rgb), order=C.PAL.map((f,j)=>[j,C.dE(l,PL[j])]).sort((a,b)=>a[1]-b[1]);
-    const opts=order.map(([j,d])=>`<option value="${j}"${j===r.fil?" selected":""}>${esc(C.fname(C.PAL[j]))}${C.PAL[j].owned===false?" (not owned)":C.PAL[j].order?" (on order)":""} · ΔE ${d.toFixed(0)}</option>`).join("");
+    const opts=filOptions(r.fil,order.slice(0,4));
     const cur=C.PAL[r.fil]||{hex:"#000"}, d=r.fil>=0?C.dE(l,PL[r.fil]):99;
     const warn=d>10&&!r.manual?`<span class="warn">No close match on your shelf<button data-sug="${i}">find a Bambu color</button></span>`:"";
     return `<div class="spc-reg${i===S.selected?" sel":""}" data-i="${i}"><i style="background:${C.rgb2hex(r.rgb)}" title="color found"></i><i style="background:${cur.hex}" title="filament"></i>`+
@@ -3401,7 +3409,7 @@ function paintArea(fil){const A=S.selArea;if(!A)return;
 function showAreaPop(ev){const pop=q("spcPop"),A=S.selArea;if(!A){pop.hidden=true;return;}
   let a=0;A.faces.forEach(f=>a+=S.area[f]);const cur=S.label[A.faces[0]],r=S.regions[cur],curFil=r?r.fil:-1;
   const ref=r?C.lab(...r.rgb):[50,0,0],PL=palLab();
-  const opts=C.PAL.map((f,j)=>[j,C.dE(ref,PL[j])]).sort((x,y)=>(x[0]===curFil?-1:y[0]===curFil?1:x[1]-y[1])).map(([j])=>`<option value="${j}"${j===curFil?" selected":""}>${esc(C.fname(C.PAL[j]))}${C.PAL[j].owned===false?" (not owned)":C.PAL[j].order?" (on order)":""}</option>`).join("");
+  const opts=filOptions(curFil,C.PAL.map((f,j)=>[j,C.dE(ref,PL[j])]).sort((x,y)=>x[1]-y[1]).slice(0,4));
   pop.innerHTML=`<div class="hd"><i style="background:${(C.PAL[curFil]||{hex:"#ccc"}).hex}"></i>${esc(S.parts[A.pi].name)} · ${a.toFixed(1)} mm²<button title="Close">×</button></div>`+
     `<div class="act"><button data-a="k-area" aria-pressed="${(S.pickKind||"area")==="area"}" title="Bounded by the sculpt's ridges and seams">Sculpted area</button><button data-a="k-patch" aria-pressed="${S.pickKind==="patch"}" title="The connected run of this color">Color patch</button></div>`+
     `<label class="spc-poplab">Paint what's highlighted<select data-a="fil">${opts}</select></label>`+

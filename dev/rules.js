@@ -280,7 +280,7 @@ async function sculptRules(active,regM,hid,photo){const rep=[],A=S.area,dbg=(win
 function renderRoles(){const box=q("spcRoles");if(!box)return;if(!S.roles||!S.roles.length||!S.label){box.innerHTML="";return;}
   const tot=S.roles.reduce((s,r)=>s+r.area,0)||1;
   box.innerHTML=`<div class="spc-reg" style="display:block"><b>Roles</b> <small>the sculpted regions found on the pieces — pick a filament for a role to paint every piece of it (nothing is painted until you do)</small></div>`+S.roles.map((r,i)=>{const reg=r.region>=0?S.regions[r.region]:null,fil=reg?reg.fil:-1;
-    const opts=C.PAL.map((f,j)=>`<option value="${j}"${j===fil?" selected":""}>${esc(C.fname(f))}${f.owned===false?" (not owned)":""}</option>`).join("");
+    const opts=filOptions(fil);
     const sg=r.suggest>=0&&S.regions[r.suggest]?` · photos suggest ${C.rgb2hex(S.regions[r.suggest].rgb)}`:"";
     return `<div class="spc-reg" data-role="${i}"><i style="background:${fil>=0?C.PAL[fil].hex:'#888'}" title="filament"></i><select data-role="${i}"><option value="-1"${fil<0?" selected":""}>— as painted</option>${opts}</select><small>${esc(r.role)} · ${(100*r.area/tot).toFixed(1)}%${sg}</small></div>`;}).join("");
   box.querySelectorAll("select").forEach(s=>s.addEventListener("change",()=>{const r=S.roles[+s.dataset.role],j=+s.value;
