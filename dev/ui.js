@@ -3398,7 +3398,9 @@ function sculptAreaAt(face){const pi=pieceOf(face),o=S.offs[pi],p=S.parts[pi];S.
   if(!S.areaC[pi]){const fn=C.faceNormals(p.m,p.M),v=C.xf(p.M,p.m.v);S.areaC[pi]=sculptAreas(pi,surfaceShape(p,S.nb[pi],fn,v));}
   const ar=S.areaC[pi],id=ar[face-o],out=[];for(let t=0;t<ar.length;t++)if(ar[t]===id)out.push(o+t);return {pi,faces:out};}
 window._spcSculptAreas=pi=>{sculptAreaAt(S.offs[pi]);return S.areaC[pi];};
-function selectAt(face){return (S.pickKind||"area")==="area"?sculptAreaAt(face):patchAt(face);}
+function selectAt(face){const k=S.pickKind||"area";if(k==="area")return sculptAreaAt(face);if(k==="patch")return patchAt(face);
+  /* bigger scopes: every face of this colour on the piece, or the whole piece */
+  const pi=pieceOf(face),o=S.offs[pi],n=S.parts[pi].m.f.length/3,L=S.label[face],out=[];for(let t=0;t<n;t++)if(k==="piece"||S.label[o+t]===L)out.push(o+t);return {pi,faces:out};}
 function pickArea(face,ev){S.selected=-1;S.areaFace=face;S.selArea=selectAt(face);
   S.selSet=new Uint8Array(S.nFaces);S.selArea.faces.forEach(f=>S.selSet[f]=1);paint();showAreaPop(ev);}
 function paintArea(fil){const A=S.selArea;if(!A)return;
@@ -3411,7 +3413,7 @@ function showAreaPop(ev){const pop=q("spcPop"),A=S.selArea;if(!A){pop.hidden=tru
   const ref=r?C.lab(...r.rgb):[50,0,0],PL=palLab();
   const opts=filOptions(curFil,C.PAL.map((f,j)=>[j,C.dE(ref,PL[j])]).sort((x,y)=>x[1]-y[1]).slice(0,4));
   pop.innerHTML=`<div class="hd"><i style="background:${(C.PAL[curFil]||{hex:"#ccc"}).hex}"></i>${esc(S.parts[A.pi].name)} · ${a.toFixed(1)} mm²<button title="Close">×</button></div>`+
-    `<div class="act"><button data-a="k-area" aria-pressed="${(S.pickKind||"area")==="area"}" title="Bounded by the sculpt's ridges and seams">Sculpted area</button><button data-a="k-patch" aria-pressed="${S.pickKind==="patch"}" title="The connected run of this color">Color patch</button></div>`+
+    `<div class="act"><button data-a="k-area" aria-pressed="${(S.pickKind||"area")==="area"}" title="Bounded by the sculpt's ridges and seams">Sculpted area</button><button data-a="k-patch" aria-pressed="${S.pickKind==="patch"}" title="The connected run of this color">Color patch</button><button data-a="k-piececolor" aria-pressed="${S.pickKind==="piececolor"}" title="Every face of this color on this piece">This color on the piece</button><button data-a="k-piece" aria-pressed="${S.pickKind==="piece"}" title="The entire piece">Whole piece</button></div>`+
     `<label class="spc-poplab">Paint what's highlighted<select data-a="fil">${opts}</select></label>`+
     `<label class="spc-poplab">Change this color on every piece<select data-a="all">${opts}</select></label>`+
     `<div class="act"><button data-a="same">Match another region…</button></div>`;
@@ -3422,6 +3424,8 @@ function showAreaPop(ev){const pop=q("spcPop"),A=S.selArea;if(!A){pop.hidden=tru
   const reselect=()=>{S.selArea=selectAt(S.areaFace);S.selSet=new Uint8Array(S.nFaces);S.selArea.faces.forEach(f=>S.selSet[f]=1);paint();showAreaPop();};
   pop.querySelector('[data-a="k-area"]').onclick=()=>{S.pickKind="area";reselect();};
   pop.querySelector('[data-a="k-patch"]').onclick=()=>{S.pickKind="patch";reselect();};
+  pop.querySelector('[data-a="k-piececolor"]').onclick=()=>{S.pickKind="piececolor";reselect();};
+  pop.querySelector('[data-a="k-piece"]').onclick=()=>{S.pickKind="piece";reselect();};
   pop.querySelector('[data-a="fil"]').onchange=e=>{paintArea(+e.target.value);S.selArea=selectAt(S.areaFace);S.selSet=new Uint8Array(S.nFaces);S.selArea.faces.forEach(f=>S.selSet[f]=1);paint();showAreaPop();};
   pop.querySelector('[data-a="all"]').onchange=e=>{if(!r)return;pushUndo({type:"fil",i:cur,prev:r.fil});r.fil=+e.target.value;r.manual=true;paint();renderRegions();showAreaPop();};
   pop.querySelector('[data-a="same"]').onclick=()=>{S.matchFrom=cur;S.selArea=null;S.selSet=null;pop.hidden=true;paint();q("spcTip").textContent="Now click the region whose filament this one should use";};
