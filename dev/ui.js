@@ -1028,12 +1028,18 @@ function shoulderPiping(active,regM,hid){const rep=[];let W_=1.4;
   /* distance from the emblem over the surface */
   const isEmb=l=>{if(l===RED||l===BASE||l<0)return false;const c=C.lab(...S.regions[l].rgb);return c[0]>60&&Math.hypot(c[1],c[2])<12;}; /* (an emblem may be two regions of one filament) */const dE=new Float64Array(n).fill(Infinity),q=[];{/* from the emblem itself (its biggest piece), not white specks */const cp=new Int32Array(n).fill(-1),bigE=new Map();let best=-1,bs=0;for(let a=0;a<n;a++){if(cp[a]>=0||hid[o+a]||!isEmb(S.label[o+a]))continue;const c=[a];cp[a]=a;for(let h=0;h<c.length;h++){const t=c[h];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&cp[u]<0&&!hid[o+u]&&isEmb(S.label[o+u])){cp[u]=a;c.push(u);}}}let ar=0;for(const t of c)ar+=A[o+t];bigE.set(a,ar);if(c.length>bs){bs=c.length;best=a;}}
     /* (every real piece of it, not specks: a part of the star cut off by a sliver of black still counts) */for(let t=0;t<n;t++)if(cp[t]>=0&&(cp[t]===best||(bigE.get(cp[t])||0)>=2.0)){dE[t]=0;q.push([0,t]);}}
+  /* this pass is for a stripe that outlines a light emblem on the chest. With no emblem, or with the stripe paint barely on the
+     torso, it has nothing to outline and must not touch the chest (on a two-color figure it once turned the whole chest to the base paint) */
+  {let nr=0;for(let t=0;t<n;t++)if(S.label[o+t]===RED)nr++;let ea=0;for(const [,t] of q)ea+=A[o+t];let ta=0;for(let t=0;t<n;t++)ta+=A[o+t];if(!q.length||nr<0.02*n||ea<0.005*ta){rep.push(`no emblem (emblem faces ${q.length}, stripe faces ${nr}/${n})`);(window._spcDbg=window._spcDbg||{}).shoulder=rep;return;}}
   const dist=(t,u)=>Math.hypot(g.c[t*3]-g.c[u*3],g.c[t*3+1]-g.c[u*3+1],g.c[t*3+2]-g.c[u*3+2]);
   {const h=[];for(const x of q)hpush(h,x);while(h.length){const [d,t]=hpop(h);if(d>dE[t])continue;if(d>4)break;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const nd=d+dist(t,u);if(nd<dE[u]){dE[u]=nd;hpush(h,[nd,u]);}}}}
   /* stray bits of the stripe paint (not the emblem's outline, the largest piece of it) go to the base paint */
   let cleared=0;{const comp=new Int32Array(n).fill(-1),sizes=[];for(let s0=0;s0<n;s0++){if(comp[s0]>=0||S.label[o+s0]!==RED)continue;const id=sizes.length,c=[s0];comp[s0]=id;
       for(let h2=0;h2<c.length;h2++){const t=c[h2];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&comp[u]<0&&S.label[o+u]===RED){comp[u]=id;c.push(u);}}}sizes.push(c.length);}
     let big=-1,bs=0;sizes.forEach((z,i)=>{if(z>bs){bs=z;big=i;}});
+    let would=0;for(let t=0;t<n;t++)if(comp[t]>=0&&comp[t]!==big&&BASE>=0&&!(S.keep&&S.keep[o+t]&&dE[t]<=2))would++;
+    /* a stripe is a thin line: stray stripe paint is a few percent of the torso. Much more than that is not stray, it is a paint in its own right, and is left alone */
+    if(would>0.15*n){rep.push(`stripe clear skipped (${would}/${n})`);(window._spcDbg=window._spcDbg||{}).shoulder=rep;return;}
     for(let t=0;t<n;t++)if(comp[t]>=0&&comp[t]!==big&&BASE>=0&&!(S.keep&&S.keep[o+t]&&dE[t]<=2)){S.label[o+t]=BASE;if(S.keep)S.keep[o+t]=0;cleared++;}}
   /* the outline faces (stripe paint next to the emblem) */
   const outline=[];for(let t=0;t<n;t++)if(S.label[o+t]===RED&&dE[t]<=2.0)outline.push(t);
@@ -2059,7 +2065,9 @@ function pinColors(active,hid,regM){
 function shadeOf(A,B){const a=C.lab(...A.rgb),b=C.lab(...B.rgb),ca=Math.hypot(a[1],a[2]),cb=Math.hypot(b[1],b[2]);
   if(Math.min(ca,cb)<15||Math.max(ca,cb)<25)return false;let dh=Math.abs(Math.atan2(a[2],a[1])-Math.atan2(b[2],b[1]))*180/Math.PI;if(dh>180)dh=360-dh;
   const [big,small,lb,ls]=A.area>=B.area?[A,B,a[0],b[0]]:[B,A,b[0],a[0]];
-  return dh<14&&small.area<0.35*big.area&&ls<lb-10; /* only a darker, smaller twin: a shadow */}
+  const cs=A.area>=B.area?cb:ca,cbig=A.area>=B.area?ca:cb;
+  return dh<14&&small.area<0.35*big.area&&ls<lb-10 /* only a darker, smaller twin: a shadow */
+    ||dh<8&&small.area<0.1*big.area&&cs<cbig-20&&ls<=lb+3; /* or a washed-out, much smaller one of the same hue: a textured model's shading */}
 /* a jointed piece and the rigid piece it stands in for are the same sculpt: the jointed one takes the rigid
    one's paint wherever their surfaces coincide, so a hip cap or a stripe lands the same on both */
 function twinCopy(active,regM,hid){const geo=active.map(pi=>pieceGeo(pi,regM)),dup=samePlace(geo);let nc=0;const pairs=[];
@@ -3352,7 +3360,14 @@ function matchFilaments(slots){
   const pen=i=>/^PLA Basic$/i.test(C.PAL[i].type||"")?0:2;
   /* the face and the hair take Rob's chosen filaments when they are on the shelf */
   const pick=fl=>C.PAL.findIndex(f=>f[fl]&&f.owned!==false);
-  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}
+  /* the filaments already loaded in the file come first: a paint within reach of one of them takes it, so a figure painted
+     before keeps its own palette instead of drifting to a near twin on the shelf */
+  const hx=h=>String(h||'').replace('#','').slice(0,6).toUpperCase();
+  const fileFil=[...new Set((((S.project&&S.project.ps)||{}).filament_colour||[]).map(hx).filter(h=>/^[0-9A-F]{6}$/.test(h)))].map(h=>{let i=C.PAL.findIndex(f=>hx(f.hex)===h);
+    /* a file filament the shelf lacks is looked up in the library and put on the shelf: it is in the printer already */
+    if(i<0&&typeof LIB!=="undefined"){const f=LIB.find(f=>hx(f.hex)===h);if(f){C.PAL.push({...f,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}}return i;}).filter(i=>i>=0);
+  if(fileFil.length)PL.length=0,PL.push(...palLab());
+  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<15&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}
     if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});
   assign();
   for(;;){const used=new Map();S.regions.forEach(r=>used.set(r.fil,(used.get(r.fil)||0)+r.area));
