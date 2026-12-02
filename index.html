@@ -10008,6 +10008,13 @@ async function run(){
   logS("Finding color regions…");await tick();
   const L=new Float32Array(S.nFaces*3);for(let i=0;i<S.nFaces;i++){const l=C.lab(S.raw[i*3],S.raw[i*3+1],S.raw[i*3+2]);L[i*3]=l[0];L[i*3+1]=l[1];L[i*3+2]=l[2];}
   const cents=C.kmeans(L,W,16,C.RNG(5));
+  /* a small distinct color (a face on a figure that is mostly suit) can lose its center to the noise of a big one. Faces
+     far from every center that together cover a real area get a center of their own, up to three times over */
+  {const tot=W.reduce((a,b)=>a+b,0);for(let pass=0;pass<3;pass++){let far=[],fa=0;
+      for(let i=0;i<S.nFaces;i++){if(!act[i])continue;let bd=Infinity;for(const c of cents){const d=(L[i*3]-c[0])**2+(L[i*3+1]-c[1])**2+(L[i*3+2]-c[2])**2;if(d<bd)bd=d;}if(bd>18*18){far.push(i);fa+=S.area[i];}}
+      if(fa<0.002*tot)break;let c=[0,0,0];for(const i of far){c[0]+=L[i*3]*S.area[i];c[1]+=L[i*3+1]*S.area[i];c[2]+=L[i*3+2]*S.area[i];}c=c.map(x=>x/fa);
+      /* pull the center to the densest part of those faces, not their mean */for(let it=0;it<4;it++){let n=[0,0,0],na=0;for(const i of far){const d=(L[i*3]-c[0])**2+(L[i*3+1]-c[1])**2+(L[i*3+2]-c[2])**2;if(d<15*15){n[0]+=L[i*3]*S.area[i];n[1]+=L[i*3+1]*S.area[i];n[2]+=L[i*3+2]*S.area[i];na+=S.area[i];}}if(na<0.001*tot)break;c=n.map(x=>x/na);}
+      cents.push(c);(window._spcDbg=window._spcDbg||{}).extraCenters=(window._spcDbg.extraCenters||[]).concat([[Math.round(fa),c.map(x=>Math.round(x))]]);}}
   const lab=new Int32Array(S.nFaces);
   for(let i=0;i<S.nFaces;i++){if(!act[i]){lab[i]=-1;continue;}let b=0,bd=Infinity;for(let c=0;c<cents.length;c++){const d=(L[i*3]-cents[c][0])**2+(L[i*3+1]-cents[c][1])**2+(L[i*3+2]-cents[c][2])**2;if(d<bd){bd=d;b=c;}}lab[i]=b;}
   if(window._spcSnap)window._spcSnap('kmeans',lab,x=>C.lab2rgb?null:null,hid,cents);
@@ -10028,6 +10035,11 @@ async function run(){
         const A=lb(a),B=lb(b),AB=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],n2=AB[0]**2+AB[1]**2+AB[2]**2;if(n2<1)continue;
         const t=((X[0]-A[0])*AB[0]+(X[1]-A[1])*AB[1]+(X[2]-A[2])*AB[2])/n2;if(t<0.15||t>0.85)continue;
         const d=Math.hypot(A[0]+t*AB[0]-X[0],A[1]+t*AB[1]-X[1],A[2]+t*AB[2]-X[2]);if(d<10&&(!hit||d<hit[0]))hit=[d,a,b];}
+      /* a blur lives on the border between its two colors, so most of its faces touch one of them. A color that sits between
+         two others in Lab but borders something else is a paint of its own (a face between a white chest and gold gloves) */
+      if(hit){let n=0,touch=0;S.parts.forEach((p,pi)=>{const o=S.offs[pi],nb=S.nb[pi],m=p.m.f.length/3;for(let t=0;t<m;t++){if(lab[o+t]!==x)continue;n++;
+          for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&(lab[o+u]===hit[1]||lab[o+u]===hit[2])){touch++;break;}}}});
+        if(n&&touch/n<0.25)hit=null;}
       if(hit)drop.set(x,[hit[1],hit[2]]);}
     if(drop.size){for(let i=0;i<S.nFaces;i++){const p=drop.get(lab[i]);if(!p)continue;const [a,b]=p,A=lb(a),B=lb(b);
         lab[i]=Math.hypot(L[i*3]-A[0],L[i*3+1]-A[1],L[i*3+2]-A[2])<=Math.hypot(L[i*3]-B[0],L[i*3+1]-B[1],L[i*3+2]-B[2])?a:b;}
@@ -13037,7 +13049,8 @@ function matchFilaments(slots){
     /* a file filament the shelf lacks is looked up in the library and put on the shelf: it is in the printer already */
     if(i<0&&typeof LIB!=="undefined"){const f=LIB.find(f=>hx(f.hex)===h);if(f){C.PAL.push({...f,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}}return i;}).filter(i=>i>=0);
   if(fileFil.length)PL.length=0,PL.push(...palLab());
-  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<15&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}
+  (window._spcDbg=window._spcDbg||{}).fileFil=fileFil.map(i=>C.PAL[i].hex+" "+(C.PAL[i].color||""));
+  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<20&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}
     if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});
   assign();
   for(;;){const used=new Map();S.regions.forEach(r=>used.set(r.fil,(used.get(r.fil)||0)+r.area));
