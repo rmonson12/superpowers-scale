@@ -327,8 +327,10 @@ async function run(){
   rebuildIndex();S.areaC={};
   S.raw=new Float32Array(S.nFaces*3).fill(0.8);raws.forEach((r,pi)=>{if(r)S.raw.set(r.rgb,S.offs[pi]*3);});
   S.near=new Float32Array(S.nFaces).fill(1e9);raws.forEach((r,pi)=>{if(r&&r.near)S.near.set(r.near,S.offs[pi]);});
-  if(photoOnly){logS("Painting your photos onto the figure…");await tick();const pr=await photoProject(S.images,fig,active,parted?regM:null);
-    for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3;for(let t=0;t<n;t++)if(pr[(o+t)*3]>=0)for(let k=0;k<3;k++)S.raw[(o+t)*3+k]=pr[(o+t)*3+k];}}
+  S.photoRaw=null;
+  if(photoOnly||(S.colored&&S.images.length)){logS(photoOnly?"Painting your photos onto the figure…":"Reading your photos beside the colored model…");await tick();const pr=await photoProject(S.images,fig,active,parted?regM:null);
+    if(photoOnly){for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3;for(let t=0;t<n;t++)if(pr[(o+t)*3]>=0)for(let k=0;k<3;k++)S.raw[(o+t)*3+k]=pr[(o+t)*3+k];}}
+    else S.photoRaw=pr; /* kept for the vote after the colored model has set the paint */}
   const act=new Uint8Array(S.nFaces);active.forEach(pi=>act.fill(1,S.offs[pi],S.offs[pi]+S.parts[pi].m.f.length/3));
   /* faces with no matching surface on the figure (cut faces, joints, hip tops, sockets) are hidden:
      they don't vote for colors and later take the color next to them */
@@ -411,6 +413,7 @@ async function run(){
   window._spcHid=hid;
   fillHidden(hid,active,regM);
   smoothHems(active);
+  if(S.colored&&S.photoRaw)photoOverride(active);
   /* the finishing passes run one at a time with a breath between them, so the page keeps painting progress and a slow pass shows up by name in _spcDbg.post */
   const _post=((window._spcDbg=window._spcDbg||{}).post=[]);let _pt=performance.now(),_pk=0;const _PN=66;
   const stepT=async(tag)=>{if(window._spcSnap)window._spcSnap('step:'+tag,S.label,x=>S.regions[x]&&S.regions[x].rgb,hid);_post.push([tag,Math.round(performance.now()-_pt)]);_pk++;logS("Finishing the paint… ("+_pk+"/"+_PN+")",_pk/_PN);await tick();_pt=performance.now();};
@@ -744,6 +747,31 @@ function solveLin(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
   for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];
     for(let r=0;r<n;r++){if(r===c)continue;const k=M[r][c]/M[c][c];for(let j=c;j<=n;j++)M[r][j]-=k*M[c][j];}}
   return M.map((r,i)=>r[n]/r[i]);}
+/* Photos beside a colored model: the model sets the paint, the photos check it. Where the photos see a whole sculpted area
+   (one connected patch of one paint, over 1 cm²) in a clearly different color that is one of the figure's own paints, and
+   they see it consistently (most of the covered faces agree), the photos win. Narrow areas, areas the photos barely cover,
+   and colors the figure does not have are left to the model: a projection error on a strap must not repaint it. */
+function photoOverride(active){
+  const pr=S.photoRaw,rep=[];if(!pr)return;
+  const RL=S.regions.map(r=>r.rgb?C.lab(r.rgb[0],r.rgb[1],r.rgb[2]):null);
+  const tot=S.regions.reduce((a,r)=>a+(r.area||0),0);
+  /* lightness in a photo is lighting, so it counts half; hue and chroma carry the vote */
+  const wdE=(a,b)=>Math.sqrt(0.25*(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);
+  let changed=0;
+  for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;
+    const comp=new Int32Array(n).fill(-1);let nc=0;
+    for(let s0=0;s0<n;s0++){if(comp[s0]>=0||S.label[o+s0]<0)continue;const L=S.label[o+s0],st=[s0];comp[s0]=nc;
+      while(st.length){const t=st.pop();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&comp[u]<0&&S.label[o+u]===L){comp[u]=nc;st.push(u);}}}nc++;}
+    const ca=new Float64Array(nc),cov=new Float64Array(nc),votes=Array.from({length:nc},()=>new Map()),lbl=new Int32Array(nc).fill(-1);
+    for(let t=0;t<n;t++){const c=comp[t];if(c<0)continue;ca[c]+=A[o+t];lbl[c]=S.label[o+t];const i=(o+t)*3;if(pr[i]<0)continue;
+      const l=C.lab(pr[i],pr[i+1],pr[i+2]);let b=-1,bd=25;for(let x=0;x<RL.length;x++){if(!RL[x]||(S.regions[x].area||0)<0.03*tot)continue;const d=wdE(l,RL[x]);if(d<bd){bd=d;b=x;}} /* main paints only: a shade or a speck never wins a vote */
+      if(b<0)continue;cov[c]+=A[o+t];votes[c].set(b,(votes[c].get(b)||0)+A[o+t]);}
+    for(let c=0;c<nc;c++){if(ca[c]<100||cov[c]<0.4*ca[c])continue;let w=-1,wa=0;for(const [k,v] of votes[c])if(v>wa){wa=v;w=k;}
+      if(w<0||w===lbl[c]||wa<0.8*cov[c])continue;
+      /* the two paints must really differ, or lighting alone could flip them */if(wdE(RL[w],RL[lbl[c]])<15)continue;
+      for(let t=0;t<n;t++)if(comp[t]===c)S.label[o+t]=w;changed+=ca[c];rep.push(`${p.name}: ${Math.round(ca[c])} mm² ${lbl[c]}→${w} (${Math.round(100*wa/cov[c])}% of photo-covered faces agree)`);}}
+  (window._spcDbg=window._spcDbg||{}).photoOverride=rep;if(rep.length)logS(`Photos corrected ${Math.round(changed)} mm² of the colored model's paint`);
+}
 function fillHidden(hid,active,regM){
   /* cut geometry that sits close to the colored figure (a hip dome under the pelvis, a neck post, a knee knuckle) takes the
      color of the figure surface it sits against, not the color of the piece it was cut onto: a white crotch makes a white
