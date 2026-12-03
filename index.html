@@ -13210,6 +13210,8 @@ function matchFilaments(slots){
   let allowed=owned.length?owned:C.PAL.map((_,i)=>i);
   /* a plain (PLA Basic) filament wins over a Matte, Translucent or TPU one of the same color; hair is never put on a colorless filament */
   const pen=i=>/^PLA Basic$/i.test(C.PAL[i].type||"")?0:2;
+  /* a colored paint stays colored: a gray filament is only for a gray paint. Chroma under 8 is gray; a paint over 15 is a color */
+  const chromaPen=(l,i)=>(Math.hypot(l[1],l[2])>=15&&Math.hypot(PL[i][1],PL[i][2])<8)?25:0;
   /* the face and the hair take Rob's chosen filaments when they are on the shelf */
   const pick=fl=>C.PAL.findIndex(f=>f[fl]&&f.owned!==false);
   /* the filaments already loaded in the file come first: a paint within reach of one of them takes it, so a figure painted
@@ -13222,7 +13224,7 @@ function matchFilaments(slots){
     if(i<0){const k=(((S.project&&S.project.ps)||{}).filament_colour||[]).findIndex(c=>hx(c)===h);C.PAL.push({vendor:"",type:"PLA",color:"Filament "+(k+1)+" #"+h,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}return i;}).filter(i=>i>=0);
   if(fileFil.length)PL.length=0,PL.push(...palLab());
   (window._spcDbg=window._spcDbg||{}).fileFil=fileFil.map(i=>C.PAL[i].hex+" "+(C.PAL[i].color||""));
-  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<20&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}
+  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<20&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i)+chromaPen(l,i);if(sc<bs){bs=sc;bd=d;b=i;}}
     if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});
   assign();
   for(;;){const used=new Map();S.regions.forEach(r=>used.set(r.fil,(used.get(r.fil)||0)+r.area));
