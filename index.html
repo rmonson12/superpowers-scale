@@ -9131,8 +9131,9 @@ async function transferColors(part,cloud,Mextra,tick0){
   /* hidden = points a different way from the nearest figure surface (cut faces, socket walls), or is
      far from it. A piece reshaped in part-out (extended limb, rounded hip) still faces the same way as
      the figure, so it stays visible up to 3 mm off the figure. */
+  const near=Float32Array.from(dist); /* the plain distance to the nearest colored surface, kept for filling cut geometry */
   for(let t=0;t<n;t++){if(dot[t]*flip<0.35)dist[t]=Math.max(dist[t],1e6);else if(dist[t]<3)dist[t]=0;}
-  return {rgb:out,dist};
+  return {rgb:out,dist,near};
 }
 
 /* ---------- regions ---------- */
@@ -9996,6 +9997,7 @@ async function run(){
     else tr=await C.transferColors(p,cloud,Mx,tick);raws.push(tr);tol[pi]=photoOnly?Math.max(3,4*(Mx?lastErr:0)):Math.max(0.5,3*(Mx?lastErr:0)+2*al.err);} /* from photos, a part may differ from the whole figure by a few mm and still be on show; contacts are found apart */
   rebuildIndex();S.areaC={};
   S.raw=new Float32Array(S.nFaces*3).fill(0.8);raws.forEach((r,pi)=>{if(r)S.raw.set(r.rgb,S.offs[pi]*3);});
+  S.near=new Float32Array(S.nFaces).fill(1e9);raws.forEach((r,pi)=>{if(r&&r.near)S.near.set(r.near,S.offs[pi]);});
   if(photoOnly){logS("Painting your photos onto the figure…");await tick();const pr=await photoProject(S.images,fig,active,parted?regM:null);
     for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3;for(let t=0;t<n;t++)if(pr[(o+t)*3]>=0)for(let k=0;k<3;k++)S.raw[(o+t)*3+k]=pr[(o+t)*3+k];}}
   const act=new Uint8Array(S.nFaces);active.forEach(pi=>act.fill(1,S.offs[pi],S.offs[pi]+S.parts[pi].m.f.length/3));
@@ -10010,7 +10012,7 @@ async function run(){
   const cents=C.kmeans(L,W,16,C.RNG(5));
   /* a small distinct color (a face on a figure that is mostly suit) can lose its center to the noise of a big one. Faces
      far from every center that together cover a real area get a center of their own, up to three times over */
-  {const tot=W.reduce((a,b)=>a+b,0);for(let pass=0;pass<3;pass++){let far=[],fa=0;
+  if(!window._spcNoExtraCenters){const tot=W.reduce((a,b)=>a+b,0);for(let pass=0;pass<3;pass++){let far=[],fa=0;
       for(let i=0;i<S.nFaces;i++){if(!act[i])continue;let bd=Infinity;for(const c of cents){const d=(L[i*3]-c[0])**2+(L[i*3+1]-c[1])**2+(L[i*3+2]-c[2])**2;if(d<bd)bd=d;}if(bd>18*18){far.push(i);fa+=S.area[i];}}
       if(fa<0.002*tot)break;let c=[0,0,0];for(const i of far){c[0]+=L[i*3]*S.area[i];c[1]+=L[i*3+1]*S.area[i];c[2]+=L[i*3+2]*S.area[i];}c=c.map(x=>x/fa);
       /* pull the center to the densest part of those faces, not their mean */for(let it=0;it<4;it++){let n=[0,0,0],na=0;for(const i of far){const d=(L[i*3]-c[0])**2+(L[i*3+1]-c[1])**2+(L[i*3+2]-c[2])**2;if(d<15*15){n[0]+=L[i*3]*S.area[i];n[1]+=L[i*3+1]*S.area[i];n[2]+=L[i*3+2]*S.area[i];na+=S.area[i];}}if(na<0.001*tot)break;c=n.map(x=>x/na);}
@@ -10078,10 +10080,11 @@ async function run(){
   S.parts.forEach((p,pi)=>{if(!active.includes(pi))return;const n=p.m.f.length/3,sub=S.label.subarray(S.offs[pi],S.offs[pi]+n);
     C.cleanIslands(S.nb[pi],S.area.subarray(S.offs[pi],S.offs[pi]+n),sub,0.3);});
   window._spcHid=hid;
-  fillHidden(hid);
+  fillHidden(hid,active,regM);
+  smoothHems(active);
   /* the finishing passes run one at a time with a breath between them, so the page keeps painting progress and a slow pass shows up by name in _spcDbg.post */
   const _post=((window._spcDbg=window._spcDbg||{}).post=[]);let _pt=performance.now(),_pk=0;const _PN=66;
-  const stepT=async(tag)=>{_post.push([tag,Math.round(performance.now()-_pt)]);_pk++;logS("Finishing the paint… ("+_pk+"/"+_PN+")",_pk/_PN);await tick();_pt=performance.now();};
+  const stepT=async(tag)=>{if(window._spcSnap)window._spcSnap('step:'+tag,S.label,x=>S.regions[x]&&S.regions[x].rgb,hid);_post.push([tag,Math.round(performance.now()-_pt)]);_pk++;logS("Finishing the paint… ("+_pk+"/"+_PN+")",_pk/_PN);await tick();_pt=performance.now();};
   await stepT('groundFill active gnd');
   groundFill(active,gnd);
   await stepT('if window _spcNoHidAreas hiddenToAreas a');
@@ -10091,9 +10094,10 @@ async function run(){
   await stepT('const before S label slice');
   {const before=S.label.slice();
   await stepT('if window _spcNoTwin twinCopy active reg');
-  if(!window._spcNoTwin)twinCopy(active,regM,hid);
+  if(!window._spcNoTwin)await twinCopy(active,regM,hid);
   await stepT('if window _spcNoMirror mirrorAreas activ');
   if(!window._spcNoMirror)mirrorAreas(active,regM,hid);
+  smoothHems(active); /* again: a piece repainted from its twin carries the twin's hem, settled on this mesh */
    /* pieces repainted from a twin get their new edges set onto the sculpt too */
    const ch=active.filter(pi=>{const o=S.offs[pi],n=S.parts[pi].m.f.length/3;for(let t=0;t<n;t++)if(S.label[o+t]!==before[o+t])return true;return false;});
    if(ch.length&&!window._spcNoCrease)try{snapToCreases(ch,hid,photo);}catch(e){console.warn(e);}
@@ -10361,7 +10365,70 @@ async function run(){
    meet: each hidden face takes the nearest bordering color across the mesh, so a wing socket goes red
    below and gold where it reaches the feathers, and a shoulder socket ringed by red is all red.
    Thin trim (a belt) is skipped when a main body color also borders the patch. */
-function fillHidden(hid){
+/* A hem that runs right round a limb (a hip top, a cuff, a boot top) is a smooth curve on the real figure. From a textured
+   model it arrives ragged. Where two paints meet all the way round a limb piece, fit a low-order curve to the boundary in
+   (angle about the limb axis, height along it) and recut the two paints to the curve. Only those two paints move, and only
+   within a few mm of the curve; a boundary that is not a band (a stripe, a feathered cap, an emblem) is left alone. */
+function smoothHems(active){
+  const rep=[];
+  for(const pi of active){const p=S.parts[pi];if(!/thigh|leg|calf|shin|arm|boot|glove|forearm|bicep|wrist|ankle/i.test(p.name)||/pin|peg/i.test(p.name))continue;
+    const o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],v=p.m.v,f=p.m.f;
+    /* limb axis: the long axis of the piece */
+    const cen=[0,0,0];let m=0;for(let i=0;i<v.length;i+=3){cen[0]+=v[i];cen[1]+=v[i+1];cen[2]+=v[i+2];m++;}cen[0]/=m;cen[1]/=m;cen[2]/=m;
+    const cov=[[0,0,0],[0,0,0],[0,0,0]];for(let i=0;i<v.length;i+=3){const d=[v[i]-cen[0],v[i+1]-cen[1],v[i+2]-cen[2]];for(let a=0;a<3;a++)for(let b=0;b<3;b++)cov[a][b]+=d[a]*d[b];}
+    let ax=[0,0,1];for(let it=0;it<30;it++){const y=[0,1,2].map(a=>cov[a][0]*ax[0]+cov[a][1]*ax[1]+cov[a][2]*ax[2]);const L=Math.hypot(...y)||1;ax=y.map(x=>x/L);}
+    const u0=Math.abs(ax[2])<0.9?[0,0,1]:[1,0,0];let e1=[u0[1]*ax[2]-u0[2]*ax[1],u0[2]*ax[0]-u0[0]*ax[2],u0[0]*ax[1]-u0[1]*ax[0]];const L1=Math.hypot(...e1);e1=e1.map(x=>x/L1);
+    const e2=[ax[1]*e1[2]-ax[2]*e1[1],ax[2]*e1[0]-ax[0]*e1[2],ax[0]*e1[1]-ax[1]*e1[0]];
+    const H=new Float32Array(n),TH=new Float32Array(n);
+    for(let t=0;t<n;t++){const a=f[t*3]*3,b=f[t*3+1]*3,c=f[t*3+2]*3;const x=(v[a]+v[b]+v[c])/3-cen[0],y=(v[a+1]+v[b+1]+v[c+1])/3-cen[1],z=(v[a+2]+v[b+2]+v[c+2])/3-cen[2];
+      H[t]=x*ax[0]+y*ax[1]+z*ax[2];TH[t]=Math.atan2(x*e2[0]+y*e2[1]+z*e2[2],x*e1[0]+y*e1[1]+z*e1[2]);}
+    /* boundaries between label pairs */
+    const pairs=new Map();
+    for(let t=0;t<n;t++){const A=S.label[o+t];if(A<0)continue;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const B=S.label[o+u];if(B<0||B<=A)continue;const k=A+","+B;if(!pairs.has(k))pairs.set(k,[]);pairs.get(k).push(t);}}
+    for(const [k,bf] of pairs){if(bf.length<60)continue;const [A,B]=k.split(",").map(Number);
+      /* a band: the boundary goes round the axis, and sits at one height per direction */
+      const NB=24,bins=Array.from({length:NB},()=>[]);for(const t of bf)bins[Math.floor((TH[t]+Math.PI)/(2*Math.PI)*NB)%NB].push(H[t]);
+      const filled=bins.filter(b=>b.length).length;if(filled<NB-3)continue;
+      let spread=0,cnt=0;for(const b of bins){if(b.length<3)continue;b.sort((x,y)=>x-y);spread+=b[Math.floor(b.length*0.9)]-b[Math.floor(b.length*0.1)];cnt++;}
+      if(cnt&&spread/cnt>6)continue;
+      /* fit h(θ) = a0 + Σ ak sin kθ + bk cos kθ, k≤3, robustly */
+      const K=3,ncol=1+2*K,row=th=>{const r=[1];for(let kk=1;kk<=K;kk++)r.push(Math.sin(kk*th),Math.cos(kk*th));return r;};
+      let use=bf.slice(),coef=null;
+      for(let it=0;it<3;it++){const AtA=Array.from({length:ncol},()=>new Float64Array(ncol)),Atb=new Float64Array(ncol);
+        for(const t of use){const r=row(TH[t]);for(let i=0;i<ncol;i++){Atb[i]+=r[i]*H[t];for(let j=0;j<ncol;j++)AtA[i][j]+=r[i]*r[j];}}
+        coef=solveLin(AtA,Atb);if(!coef)break;
+        const res=use.map(t=>{const r=row(TH[t]);let h=0;for(let i=0;i<ncol;i++)h+=r[i]*coef[i];return Math.abs(H[t]-h);});
+        const srt=res.slice().sort((x,y)=>x-y),med=srt[Math.floor(srt.length/2)],lim=Math.max(0.6,3*med);use=use.filter((t,i)=>res[i]<lim);if(use.length<30)break;}
+      if(!coef)continue;
+      /* which paint is above the curve */
+      let hiA=0,nA=0,hiB=0,nB=0;for(let t=0;t<n;t++){const l=S.label[o+t];if(l!==A&&l!==B)continue;const r=row(TH[t]);let h=0;for(let i=0;i<ncol;i++)h+=r[i]*coef[i];const d=H[t]-h;if(Math.abs(d)>6)continue;if(l===A){hiA+=d;nA++;}else{hiB+=d;nB++;}}
+      if(!nA||!nB)continue;const up=hiA/nA>hiB/nB?A:B,dn=up===A?B:A;
+      /* a small third paint lying along the hem whose color sits between the two (a textured model's blurred edge) is recut too */
+      const LA=C.lab(...S.regions[A].rgb),LB=C.lab(...S.regions[B].rgb),tot=S.regions.reduce((a,r)=>a+(r.area||0),0),blur=new Set();
+      S.regions.forEach((r,x)=>{if(x===A||x===B||!r.rgb||(r.area||0)>0.03*tot)return;const X=C.lab(...r.rgb),AB=[LB[0]-LA[0],LB[1]-LA[1],LB[2]-LA[2]],n2=AB[0]**2+AB[1]**2+AB[2]**2;if(n2<1)return;
+        const tt=((X[0]-LA[0])*AB[0]+(X[1]-LA[1])*AB[1]+(X[2]-LA[2])*AB[2])/n2;if(tt<0.1||tt>0.9)return;const dd=Math.hypot(LA[0]+tt*AB[0]-X[0],LA[1]+tt*AB[1]-X[1],LA[2]+tt*AB[2]-X[2]);if(dd<25)blur.add(x);});
+      let moved=0;for(let t=0;t<n;t++){const l=S.label[o+t];if(l!==A&&l!==B&&!blur.has(l))continue;const r=row(TH[t]);let h=0;for(let i=0;i<ncol;i++)h+=r[i]*coef[i];const d=H[t]-h;if(Math.abs(d)>(blur.has(l)?3:5))continue;const want=d>0?up:dn;if(l!==want){S.label[o+t]=want;moved++;}}
+      rep.push(`${p.name}: hem ${A}/${B} fit on ${use.length} faces, ${moved} faces recut`);}}
+  (window._spcDbg=window._spcDbg||{}).hems=rep;
+}
+function solveLin(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];
+    for(let r=0;r<n;r++){if(r===c)continue;const k=M[r][c]/M[c][c];for(let j=c;j<=n;j++)M[r][j]-=k*M[c][j];}}
+  return M.map((r,i)=>r[n]/r[i]);}
+function fillHidden(hid,active,regM){
+  /* cut geometry that sits close to the colored figure (a hip dome under the pelvis, a neck post, a knee knuckle) takes the
+     color of the figure surface it sits against, not the color of the piece it was cut onto: a white crotch makes a white
+     hip top on a blue leg. Only hidden faces within reach of the figure are seeded this way; the rest grow from their borders */
+  /* a hidden face that sits against another piece (a hip dome under the pelvis, the top of a neck post) takes the paint that
+     piece shows right there: the torso's white crotch makes a white hip top. Only visible paint on another piece counts, within
+     2 mm, so nothing is invented from shading, and faces that sit against nothing keep the border fill below */
+  let seeded=0;
+  if(regM&&active&&!window._spcNoCutFill){const pts=[],lab=[],pc=[],geo=new Map();
+    for(const pi of active){const g=pieceGeo(pi,regM);geo.set(pi,g);const o=S.offs[pi];for(let t=0;t<g.n;t++){if(hid[o+t]||S.label[o+t]<0)continue;pts.push(g.c[t*3],g.c[t*3+1],g.c[t*3+2]);lab.push(S.label[o+t]);pc.push(pi);}}
+    if(pts.length){const G=C.grid(Float32Array.from(pts),1.0);
+      for(const pi of active){const g=geo.get(pi),o=S.offs[pi];for(let t=0;t<g.n;t++){if(!hid[o+t]||S.label[o+t]<0)continue;
+        const [j,d]=G.near(g.c[t*3],g.c[t*3+1],g.c[t*3+2],2);if(j<0||d>2||pc[j]===pi)continue;S.label[o+t]=lab[j];hid[o+t]=0;seeded++;}}}}
+  (window._spcDbg=window._spcDbg||{}).cutFill=seeded;
   S.parts.forEach((p,pi)=>{const o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi];
     const share=new Map();let tot=0;
     for(let i=0;i<n;i++){const L=S.label[o+i];if(L<0||hid[o+i])continue;share.set(L,(share.get(L)||0)+S.area[o+i]);tot+=S.area[o+i];}
@@ -11226,6 +11293,8 @@ function limbBlotches(active,hid){const rep=[];
     for(let s0=0;s0<n;s0++){if(seen[s0])continue;const L=S.label[o+s0];if(L<0)continue;const c=[s0];seen[s0]=1;let ar=0;const bd=new Map();
       for(let h=0;h<c.length;h++){const t=c[h];ar+=A[o+t];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const M=S.label[o+u];if(M===L){if(!seen[u]){seen[u]=1;c.push(u);}}else bd.set(M,(bd.get(M)||0)+1);}}
       let M=-1,mv=0,bt=0;for(const [k,v] of bd){bt+=v;if(v>mv){mv=v;M=k;}}if(ar>0.12*tot||mv<0.85*bt||M<0)continue; /* (up to 12% of the piece, nearly all inside one paint) */if(c.some(t=>S.keep&&S.keep[o+t]))continue;
+      /* a patch that runs onto cut geometry (a hip dome, a knee knuckle) is a paint crossing the joint, not a blotch */
+      if(S.near){let cut=0;for(const t of c)if(S.near[o+t]>2)cut+=A[o+t];if(cut>0.05*ar)continue;}
       for(const t of c)S.label[o+t]=M;nf+=c.length;}
     rep.push(nm.replace(/^.*?_\d+_/,"")+" "+nf);}
   (window._spcDbg=window._spcDbg||{}).blotch=rep;}
@@ -11482,6 +11551,8 @@ function headFix(active,regM,hid,L){const rep=[];
     /* skin: the warm, light paint with most area in the lower half of the head */
     const F=most(t=>g.c[t*3+2]<z0+0.5*H_&&S.label[o+t]!==H&&L[(o+t)*3]>45&&chroma(o+t)>8);
     if(H<0||F<0||H===F){rep.push(S.parts[pi].name+" no hair/skin");continue;}
+    /* the paint itself must be a skin color (light, warm): a dark paint that merely covers warm-lit faces is not a face */
+    {const r=S.regions[F];const l=r&&r.rgb?C.lab(...r.rgb):null;if(!l||l[0]<45||l[1]<0||l[2]<0||Math.hypot(l[1],l[2])<8){rep.push(S.parts[pi].name+" no skin paint");continue;}}
     S.skinReg=F;
     /* the face takes the face filament when one is on the shelf */
     {const j=C.PAL.findIndex(f=>f.skin&&f.owned!==false);if(j>=0&&S.regions[F]){S.regions[F].fil=j;S.regions[F].skin=true;rep.push('skin -> '+C.fname(C.PAL[j]));}}
@@ -11752,10 +11823,25 @@ function shadeOf(A,B){const a=C.lab(...A.rgb),b=C.lab(...B.rgb),ca=Math.hypot(a[
     ||dh<8&&small.area<0.1*big.area&&cs<cbig-20&&ls<=lb+3; /* or a washed-out, much smaller one of the same hue: a textured model's shading */}
 /* a jointed piece and the rigid piece it stands in for are the same sculpt: the jointed one takes the rigid
    one's paint wherever their surfaces coincide, so a hip cap or a stripe lands the same on both */
-function twinCopy(active,regM,hid){const geo=active.map(pi=>pieceGeo(pi,regM)),dup=samePlace(geo);let nc=0;const pairs=[];
+async function twinCopy(active,regM,hid){const geo=active.map(pi=>pieceGeo(pi,regM)),dup=samePlace(geo);let nc=0;const pairs=[];
   const area=g=>{let a=0;const o=S.offs[g.pi];for(let t=0;t<g.n;t++)a+=S.area[o+t];return a;};
+  /* a jointed piece and its rigid twin by name (thigh_left and leg_left_RIGID) are the same sculpt. When the jointed piece did
+     not land on the figure well enough for samePlace to see it, it is fitted straight onto its twin instead: that fit is
+     exact (same vertices), and the twin's paint then copies across as below */
+  const nm=pi=>S.parts[pi].name.toLowerCase();
+  for(const A of geo){if(!/thigh|calf|shin|forearm|bicep|upper_?arm|lower_?arm/.test(nm(A.pi)))continue;const side=/left/.test(nm(A.pi))?"left":/right/.test(nm(A.pi))?"right":null;if(!side)continue;
+    const B=geo.find(g=>g!==A&&/rigid/.test(nm(g.pi))&&nm(g.pi).includes(side)&&(/thigh|calf|shin/.test(nm(A.pi))?/leg/.test(nm(g.pi)):/arm/.test(nm(g.pi))));
+    if(!B||dup.has(A.pi+"|"+B.pi))continue;
+    try{const pts={p:B.c},G=C.grid(B.c,0.5),r=await C.registerPart(S.parts[A.pi],pts,G,tick,0.5,null,null);
+      if(r&&isFinite(r.err)&&r.err<0.35){const Mx=r.M,p=S.parts[A.pi],M=C.mul4(Mx,p.M),v=C.xf(M,p.m.v),fn=C.faceNormals(p.m,M);
+        for(let t=0;t<A.n;t++){const a=p.m.f[t*3]*3,b=p.m.f[t*3+1]*3,c=p.m.f[t*3+2]*3;A.c[t*3]=(v[a]+v[b]+v[c])/3;A.c[t*3+1]=(v[a+1]+v[b+1]+v[c+1])/3;A.c[t*3+2]=(v[a+2]+v[b+2]+v[c+2])/3;}
+        A.fn=fn;dup.add(A.pi+"|"+B.pi);dup.add(B.pi+"|"+A.pi);((window._spcDbg=window._spcDbg||{}).twinFit=window._spcDbg.twinFit||[]).push(S.parts[A.pi].name+"->"+S.parts[B.pi].name+":"+r.err.toFixed(2));}
+      else ((window._spcDbg=window._spcDbg||{}).twinFit=window._spcDbg.twinFit||[]).push(S.parts[A.pi].name+"->"+S.parts[B.pi].name+":no fit "+(r&&r.err));}catch(e){console.warn(e);}}
   for(const A of geo)for(const B of geo){if(A===B||!dup.has(A.pi+"|"+B.pi))continue;if(area(A)>=area(B))continue; /* A small (jointed), B big (rigid) */
     if(!B.Gc)B.Gc=C.grid(B.c,0.5);const oA=S.offs[A.pi],oB=S.offs[B.pi],got=new Int32Array(A.n).fill(-1);
+    /* the two must really lie on each other: most of the small piece within 0.6 mm of the big one. A loose fit copies garbage */
+    {let close=0,cnt=0;for(let t=0;t<A.n;t+=5){cnt++;const [j,d]=B.Gc.near(A.c[t*3],A.c[t*3+1],A.c[t*3+2],3);if(j>=0&&d<=0.6)close++;}
+      if(close<0.7*cnt){pairs.push(S.parts[A.pi].name+"<"+S.parts[B.pi].name+":loose "+(close/cnt).toFixed(2));continue;}}
     for(let t=0;t<A.n;t++){const [j,d]=B.Gc.near(A.c[t*3],A.c[t*3+1],A.c[t*3+2],3);if(j<0||d>0.6)continue;
       const dot=A.fn[t*3]*B.fn[j*3]+A.fn[t*3+1]*B.fn[j*3+1]+A.fn[t*3+2]*B.fn[j*3+2];if(dot<0.7)continue;got[t]=S.label[oB+j];}
     /* settle the copied border on this piece's own mesh: three passes of a one-ring majority */
@@ -11885,7 +11971,12 @@ function snapMainToRidges(active,D,opt){D=D||8;opt=opt||{};let moved=0;const rep
           else if(u>t){eu.push(k);ev.push(idx[u]);ew.push(w);}}
         const m=Math.min(ca,cb);sc[k]=cb-m;tc[k]=ca-m;}
       const side=minCut(N,sc,tc,eu,ev,ew);let mv=0;
+      /* a snap moves a border a little; it never swallows a paint. If the cut would move more than a third of the smaller
+         paint in the band (a face under a cowl, a small emblem whose edge is not on a ridge), leave that pair as it was */
+      let aA=0,aB=0;for(let k=0;k<N;k++){const ii=o+fr[k];if(S.label[ii]===a)aA+=A[ii];else aB+=A[ii];}
+      const before=new Int32Array(N);for(let k=0;k<N;k++)before[k]=S.label[o+fr[k]];
       for(let k=0;k<N;k++){const L=side[k]?a:b,ii=o+fr[k];if(S.label[ii]!==L){S.label[ii]=L;mv+=A[ii];}}
+      if(mv>0.35*Math.min(aA,aB)){for(let k=0;k<N;k++)S.label[o+fr[k]]=before[k];rep.push(S.parts[pi].name.replace(/^.*?_\d+_/,"")+":kept("+mv.toFixed(0)+")");continue;}
       moved+=mv;rep.push(S.parts[pi].name.replace(/^.*?_\d+_/,"")+":"+mv.toFixed(0));}}
   (window._spcDbg=window._spcDbg||{}).ridges=rep;}
 /* the inner side of a leg (facing the other leg) is barely seen and photographs dark. It takes the paint the
@@ -12104,6 +12195,11 @@ function thighPlanes(active,regM){const rep=[];const fits=[];
   if(fits.length===2){const [a,b]=fits[0].capA<=fits[1].capA?fits:[fits[1],fits[0]];
     b.n=[-a.n[0],a.n[1],a.n[2]];b.m=[2*midX-a.m[0],a.m[1],a.m[2]];b.mirrored=true;}
   for(const F2 of fits){const {pi,g,h,h1,L,cap,body}=F2,o=S.offs[pi];let ch=0;
+    /* the plane is a sculpted crease only when the paint already runs close to it. If cutting to the plane would move more
+       than a third of the cap, the sculpt has no such crease (a hem painted across a smooth hip): the paint stays */
+    {let mv=0,ca=0;for(let t=0;t<g.n;t++){if(h[t]<h1-0.35*L)continue;const Lb=S.label[o+t];if(Lb!==cap&&Lb!==body)continue;if(Lb===cap)ca+=S.area[o+t];
+        const sd=(g.c[t*3]-F2.m[0])*F2.n[0]+(g.c[t*3+1]-F2.m[1])*F2.n[1]+(g.c[t*3+2]-F2.m[2])*F2.n[2],want=sd>0?cap:body;if(Lb!==want)mv+=S.area[o+t];}
+      if(mv>0.33*Math.max(ca,1e-6)){rep.push(S.parts[pi].name+": no crease plane (would move "+mv.toFixed(0)+" of "+ca.toFixed(0)+" mm²)");continue;}}
     for(let t=0;t<g.n;t++){if(h[t]<h1-0.35*L)continue;const Lb=S.label[o+t];if(Lb!==cap&&Lb!==body)continue;
       const sd=(g.c[t*3]-F2.m[0])*F2.n[0]+(g.c[t*3+1]-F2.m[1])*F2.n[1]+(g.c[t*3+2]-F2.m[2])*F2.n[2],want=sd>0?cap:body;if(Lb!==want){S.label[o+t]=want;ch++;}}
     /* keep the plane in the piece's own frame for the saved paint */
@@ -13047,7 +13143,9 @@ function matchFilaments(slots){
   const hx=h=>String(h||'').replace('#','').slice(0,6).toUpperCase();
   const fileFil=[...new Set((((S.project&&S.project.ps)||{}).filament_colour||[]).map(hx).filter(h=>/^[0-9A-F]{6}$/.test(h)))].map(h=>{let i=C.PAL.findIndex(f=>hx(f.hex)===h);
     /* a file filament the shelf lacks is looked up in the library and put on the shelf: it is in the printer already */
-    if(i<0&&typeof LIB!=="undefined"){const f=LIB.find(f=>hx(f.hex)===h);if(f){C.PAL.push({...f,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}}return i;}).filter(i=>i>=0);
+    if(i<0&&typeof LIB!=="undefined"){const f=LIB.find(f=>hx(f.hex)===h);if(f){C.PAL.push({...f,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}}
+    /* not on the shelf and not in the library: still a filament loaded in this file, so it is on offer under its own color */
+    if(i<0){const k=(((S.project&&S.project.ps)||{}).filament_colour||[]).findIndex(c=>hx(c)===h);C.PAL.push({vendor:"",type:"PLA",color:"Filament "+(k+1)+" #"+h,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}return i;}).filter(i=>i>=0);
   if(fileFil.length)PL.length=0,PL.push(...palLab());
   (window._spcDbg=window._spcDbg||{}).fileFil=fileFil.map(i=>C.PAL[i].hex+" "+(C.PAL[i].color||""));
   const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<20&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i);if(sc<bs){bs=sc;bd=d;b=i;}}

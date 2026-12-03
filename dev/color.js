@@ -534,8 +534,9 @@ async function transferColors(part,cloud,Mextra,tick0){
   /* hidden = points a different way from the nearest figure surface (cut faces, socket walls), or is
      far from it. A piece reshaped in part-out (extended limb, rounded hip) still faces the same way as
      the figure, so it stays visible up to 3 mm off the figure. */
+  const near=Float32Array.from(dist); /* the plain distance to the nearest colored surface, kept for filling cut geometry */
   for(let t=0;t<n;t++){if(dot[t]*flip<0.35)dist[t]=Math.max(dist[t],1e6);else if(dist[t]<3)dist[t]=0;}
-  return {rgb:out,dist};
+  return {rgb:out,dist,near};
 }
 
 /* ---------- regions ---------- */
