@@ -811,7 +811,30 @@ function quiltPanels(active,regM){
   const quilt=new Set();S.regions.forEach((r,x)=>{if(r.rgb){const l=C.lab(...r.rgb);if(Math.hypot(l[1],l[2])>20)quilt.add(x);}});
   snapMainToRidges(active,5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});
   let moved=0;for(let i=0;i<S.nFaces;i++)if(S.label[i]!==before[i])moved+=S.area[i];
-  rep.push(`borders re-cut to seams: ${Math.round(moved)} mm² moved`);rep.push(...((window._spcDbg||{}).ridges||[]).slice(0,12));
+  rep.push(`borders re-cut to seams: ${Math.round(moved)} mm² moved`);
+  /* with photos beside the model, each seam-bounded panel is checked against them: where the photos see most of a panel in
+     one of the costume's colors and that is not the color the model gave it, the panel takes the photos' color. The model
+     invents its own patch layout; the photos have the real one */
+  /* off by default: photos of a differently sculpted toy project onto the wrong panels, and the vote repainted whole limbs */
+  if(S.photoRaw&&window._spcQuiltPhotoVote){const pr=S.photoRaw,RL=S.regions.map(r=>r.rgb?C.lab(...r.rgb):null),tot=S.regions.reduce((a,r)=>a+(r.area||0),0);
+    const wdE=(a,b)=>Math.sqrt(0.25*(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2);let fixed=0,np=0;
+    for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area,seam=cheapMap.get(pi);
+      /* a panel here is a connected patch of one costume color: after the seam cut its edges lie on the stitching */
+      const comp=new Int32Array(n).fill(-1);let nc=0;
+      for(let s0=0;s0<n;s0++){if(comp[s0]>=0||!quilt.has(S.label[o+s0]))continue;const L0=S.label[o+s0],st=[s0];comp[s0]=nc;while(st.length){const t=st.pop();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&comp[u]<0&&S.label[o+u]===L0){comp[u]=nc;st.push(u);}}}nc++;}
+      const ca=new Float64Array(nc),cov=new Float64Array(nc),votes=Array.from({length:nc},()=>new Map()),cur=Array.from({length:nc},()=>new Map());
+      for(let t=0;t<n;t++){const c=comp[t];if(c<0)continue;ca[c]+=A[o+t];cur[c].set(S.label[o+t],(cur[c].get(S.label[o+t])||0)+A[o+t]);const i=(o+t)*3;if(pr[i]<0)continue;
+        const l=C.lab(pr[i],pr[i+1],pr[i+2]);let b=-1,bd=25;for(const x of quilt){if(!RL[x]||(S.regions[x].area||0)<0.02*tot)continue;const d=wdE(l,RL[x]);if(d<bd){bd=d;b=x;}}
+        if(b<0)continue;cov[c]+=A[o+t];votes[c].set(b,(votes[c].get(b)||0)+A[o+t]);}
+      rep.push(`${p.name}: ${nc} color patches`);
+      for(let c=0;c<nc;c++){if(ca[c]<8||ca[c]>1200||cov[c]<0.4*ca[c])continue;let w=-1,wa=0;for(const [k,v] of votes[c])if(v>wa){wa=v;w=k;}
+        let m=-1,ma=0;for(const [k,v] of cur[c])if(v>ma){ma=v;m=k;}
+        if(w<0||!quilt.has(m)||wa<0.6*cov[c])continue;np++;if(w===m)continue;
+        for(let t=0;t<n;t++)if(comp[t]===c&&quilt.has(S.label[o+t]))S.label[o+t]=w;fixed+=ca[c];}
+      /* seam faces follow the panel beside them */
+      for(let it=0;it<6;it++){let ch=0;for(let t=0;t<n;t++){if(!seam[t]||!quilt.has(S.label[o+t]))continue;const cnt=new Map();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||(it===0&&seam[u]))continue;const L=S.label[o+u];if(!quilt.has(L))continue;cnt.set(L,(cnt.get(L)||0)+1);}
+          let b=-1,bc=0;for(const [k,c2] of cnt)if(c2>bc){bc=c2;b=k;}if(b>=0&&S.label[o+t]!==b){S.label[o+t]=b;ch++;}}if(!ch)break;}}
+    rep.push(`photos checked ${np} panels, recolored ${Math.round(fixed)} mm²`);if(fixed)logS(`Photos set ${Math.round(fixed)} mm² of panels to the reference colors`);}rep.push(...((window._spcDbg||{}).ridges||[]).slice(0,12));
   (window._spcDbg=window._spcDbg||{}).quilt=rep;if(moved)logS(`Borders snapped to the sculpted seams (${Math.round(moved)} mm²)`);
 }
 function fillHidden(hid,active,regM){
