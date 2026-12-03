@@ -247,7 +247,7 @@ async function run(){
   al=await C.alignSource(allV,figPts,tick);
   if(al.err>0.03*al.diag)log(`Lined up, but the fit is loose (${al.err.toFixed(2)} mm average). Check the result.`);
   logS("Sampling colors…");await tick();
-  cloud=C.colorCloud(sources,al.M,Math.max(0.12,detail/2));}
+  cloud=C.colorCloud(sources,al.M,Math.max(0.12,detail/2));S.alM=al.M;S.colSources=sources;}
   /* 3. pieces */
   let G=null;
   if(parted){G=C.grid(figPts.p,al.diag/80);
@@ -414,6 +414,7 @@ async function run(){
   fillHidden(hid,active,regM);
   smoothHems(active);
   if(S.colored&&S.photoRaw)photoOverride(active);
+  if(!window._spcNoQuilt)quiltPanels(active,regM);
   /* the finishing passes run one at a time with a breath between them, so the page keeps painting progress and a slow pass shows up by name in _spcDbg.post */
   const _post=((window._spcDbg=window._spcDbg||{}).post=[]);let _pt=performance.now(),_pk=0;const _PN=66;
   const stepT=async(tag)=>{if(window._spcSnap)window._spcSnap('step:'+tag,S.label,x=>S.regions[x]&&S.regions[x].rgb,hid);_post.push([tag,Math.round(performance.now()-_pt)]);_pk++;logS("Finishing the paint… ("+_pk+"/"+_PN+")",_pk/_PN);await tick();_pt=performance.now();};
@@ -771,6 +772,51 @@ function photoOverride(active){
       /* the two paints must really differ, or lighting alone could flip them */if(wdE(RL[w],RL[lbl[c]])<15)continue;
       for(let t=0;t<n;t++)if(comp[t]===c)S.label[o+t]=w;changed+=ca[c];rep.push(`${p.name}: ${Math.round(ca[c])} mm² ${lbl[c]}→${w} (${Math.round(100*wa/cov[c])}% of photo-covered faces agree)`);}}
   (window._spcDbg=window._spcDbg||{}).photoOverride=rep;if(rep.length)logS(`Photos corrected ${Math.round(changed)} mm² of the colored model's paint`);
+}
+/* A quilted or paneled costume is sculpted as panels bounded by seams (concave creases). A textured model paints the panels
+   roughly but drifts across the seams. Where a piece is made of many seam-bounded panels of patch size, each panel takes the
+   paint that covers most of it, and the seam faces follow their panel. Pieces that are not paneled are left alone. */
+function seamPanels(v,f,nb,A){ /* seam faces (inward bend ≥20°) and the panels between them, on any mesh */
+  const n=f.length/3,fn=new Float32Array(n*3),cx=new Float32Array(n*3);
+  for(let t=0;t<n;t++){const a=f[t*3]*3,b=f[t*3+1]*3,c=f[t*3+2]*3;cx[t*3]=(v[a]+v[b]+v[c])/3;cx[t*3+1]=(v[a+1]+v[b+1]+v[c+1])/3;cx[t*3+2]=(v[a+2]+v[b+2]+v[c+2])/3;
+    const ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const L=Math.hypot(nx,ny,nz)||1;fn[t*3]=nx/L;fn[t*3+1]=ny/L;fn[t*3+2]=nz/L;}
+  const seam=new Uint8Array(n);
+  for(let t=0;t<n;t++){let mx=0;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const dot=fn[t*3]*fn[u*3]+fn[t*3+1]*fn[u*3+1]+fn[t*3+2]*fn[u*3+2];
+      const dx=cx[u*3]-cx[t*3],dy=cx[u*3+1]-cx[t*3+1],dz=cx[u*3+2]-cx[t*3+2];if(dx*fn[t*3]+dy*fn[t*3+1]+dz*fn[t*3+2]>0){const a=Math.acos(Math.max(-1,Math.min(1,dot)));if(a>mx)mx=a;}}seam[t]=mx>0.26?1:0;}
+  const comp=new Int32Array(n).fill(-1);let nc=0;const area=[];
+  for(let s0=0;s0<n;s0++){if(seam[s0]||comp[s0]>=0)continue;const st=[s0];comp[s0]=nc;let ar=0;
+    while(st.length){const t=st.pop();ar+=A[t];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u>=0&&!seam[u]&&comp[u]<0){comp[u]=nc;st.push(u);}}}area.push(ar);nc++;}
+  return {seam,comp,area,nc,cx};}
+function quiltPanels(active,regM){
+  const rep=[];let total=0;
+  /* the panels come from the colored model when there is one: its seams are what the texture was painted against, and a
+     generated mesh is often sharper there than the print mesh. Each print face takes the panel of the nearest model face */
+  let lookup=null;
+  if(S.colored&&S.colSources&&S.alM){const pts=[],pid=[],pseam=[];let base=0;const areaAll=[];
+    for(const src of S.colSources){const m=src.m,v=C.xf(S.alM,m.v),nb=C.adjacency(m),A=C.areas(m,S.alM);const P=seamPanels(v,m.f,nb,A);
+      for(let t=0;t<m.f.length/3;t++){pts.push(P.cx[t*3],P.cx[t*3+1],P.cx[t*3+2]);pid.push(P.comp[t]<0?-1:P.comp[t]+base);pseam.push(P.seam[t]);}
+      areaAll.push(...P.area);base+=P.nc;}
+    const mid=areaAll.filter(a=>a>=8&&a<=1200).length;rep.push(`model: ${areaAll.length} panels, ${mid} patch-sized`);
+    if(mid>=12)lookup={G:C.grid(Float32Array.from(pts),1.0),pid,pseam,area:areaAll};else rep.push("model not paneled");}
+  for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;
+    let seam,comp,area,nc;
+    if(lookup){const g=pieceGeo(pi,regM);seam=new Uint8Array(n);comp=new Int32Array(n).fill(-1);area=lookup.area;nc=area.length;let hit=0;
+      for(let t=0;t<n;t++){const [j,d]=lookup.G.near(g.c[t*3],g.c[t*3+1],g.c[t*3+2],1.5);if(j<0||d>1.5)continue;hit++;if(lookup.pseam[j])seam[t]=1;else comp[t]=lookup.pid[j];}
+      rep.push(`${p.name}: ${Math.round(100*hit/n)}% of faces matched to the model`);}
+    else{const P=seamPanels(p.m.v,p.m.f,nb,Array.from({length:n},(_,t)=>A[o+t]));seam=P.seam;comp=P.comp;area=P.area;nc=P.nc;
+      const mid=area.filter(a=>a>=8&&a<=2500).length;rep.push(p.name+": own panels "+nc+", patch-sized "+mid);if(mid<12){rep.push(p.name+": not paneled");continue;}}
+    const votes=Array.from({length:nc},()=>new Map());
+    for(let t=0;t<n;t++){const c=comp[t];if(c<0||S.label[o+t]<0)continue;votes[c].set(S.label[o+t],(votes[c].get(S.label[o+t])||0)+A[o+t]);}
+    const want=new Int32Array(nc).fill(-1);let np=0;
+    /* every patch-sized panel takes its majority paint outright: on a quilt the border belongs on the seam, and a panel the
+       texture split down the middle has to go one way or the other */
+    for(let c=0;c<nc;c++){if(area[c]<8||area[c]>1200)continue;let w=-1,wa=0,tot=0;for(const [k,v] of votes[c]){tot+=v;if(v>wa){wa=v;w=k;}}if(w>=0&&wa>=0.4*tot){want[c]=w;np++;}}
+    let moved=0;for(let t=0;t<n;t++){const c=comp[t];if(c<0||want[c]<0)continue;if(S.label[o+t]!==want[c]){S.label[o+t]=want[c];moved+=A[o+t];}}
+    /* seam faces and unmatched faces follow the panel beside them */
+    for(let it=0;it<8;it++){let ch=0;for(let t=0;t<n;t++){if(!seam[t]&&comp[t]>=0&&want[comp[t]]>=0)continue;const cnt=new Map();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;if(it===0&&(seam[u]||comp[u]<0||want[comp[u]]<0))continue;const L=S.label[o+u];if(L<0)continue;cnt.set(L,(cnt.get(L)||0)+1);}
+        let b=-1,bc=0;for(const [k,c2] of cnt)if(c2>bc){bc=c2;b=k;}if(b>=0&&S.label[o+t]!==b){S.label[o+t]=b;ch++;}}if(!ch)break;}
+    total+=moved;rep.push(`${p.name}: ${np} panels set, ${Math.round(moved)} mm² moved`);}
+  (window._spcDbg=window._spcDbg||{}).quilt=rep;if(total)logS(`Panels snapped to their seams (${Math.round(total)} mm²)`);
 }
 function fillHidden(hid,active,regM){
   /* cut geometry that sits close to the colored figure (a hip dome under the pelvis, a neck post, a knee knuckle) takes the
