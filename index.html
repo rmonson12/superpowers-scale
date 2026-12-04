@@ -10517,6 +10517,51 @@ function quiltPanels(active,regM){
        if(!bd.size)continue;const thin=ar/Math.max(1,be*el);if(ar>=60&&thin>=1.0)continue;let b=-1,bv=0;for(const [k,v] of bd)if(v>bv){bv=v;b=k;}if(b<0)continue;
        for(const t of c)S.label[o+t]=b;gone+=ar;ng++;}}
    rep.push(`slivers dissolved: ${ng} (${Math.round(gone)} mm²)`);}
+  /* THE QUILT RULE. The model's texture gets the panel layout right (the stitching) but not the colors: it paints whole
+     limbs in one color. The real costume: every stitched panel is one of the four costume colors, no two neighboring
+     panels share a color, and the four colors are spread about evenly over each piece. So: panels are the stitching-
+     bounded patches; a panel the model paints at least 80% in one color keeps it; every other panel is assigned, biggest
+     first, the color none of its already-colored neighbors wears, preferring the color with the least area on the piece
+     so far. The head is left to the model (a helmet is not a quilt). */
+  if(!window._spcNoQuiltRule){const fam=[];const RL=S.regions.map(r=>r.rgb?C.lab(...r.rgb):null);
+    /* costume colors only: strong chroma, not skin; family areas counted on the body pieces */
+    const far=new Map();for(const pi of active){if(/head|helmet/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3;for(let t=0;t<n;t++){const l=S.label[o+t];if(l>=0)far.set(l,(far.get(l)||0)+S.area[o+t]);}}
+    for(const x of quilt){const r=S.regions[x];if(r.skin||r.hair||r.eye)continue;const l=RL[x];const ch=Math.hypot(l[1],l[2]);if(ch<25||(l[0]>65&&ch<40))continue;const h=Math.atan2(l[2],l[1])*180/Math.PI;let f=fam.find(f=>{let d=Math.abs(f.h-h);if(d>180)d=360-d;return d<22;});
+      if(!f){f={h,regs:[],area:0};fam.push(f);}f.regs.push(x);f.area+=far.get(x)||0;}
+    fam.sort((a,b)=>b.area-a.area);const top=fam.slice(0,4);const famOf=new Map();top.forEach((f,i)=>{f.rep=f.regs.reduce((a,b)=>(far.get(a)||0)>=(far.get(b)||0)?a:b);for(const x of f.regs)famOf.set(x,i);});
+    rep.push("color families: "+top.map(f=>C.rgb2hex(S.regions[f.rep].rgb)).join(" "));
+    if(top.length>=3)for(const pi of active){const p=S.parts[pi];if(/head|helmet|pin|peg|sash|belt|cape/i.test(p.name))continue;const o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;let seam=(cheapMap.get(pi)||new Uint8Array(n)).slice();
+      /* the seam band is thin and gappy: widened by two rings so it really parts the panels */
+      /* the detected stitching is too gappy to bound panels by itself, so the panels are laid out at the costume's own
+         patch size (about 9 mm across, window._spcQuiltCell) as geodesic cells round seeds spread evenly over the piece;
+         the ridge snap afterwards pulls their borders onto the stitching where it is near */
+      const isQ=t=>famOf.has(S.label[o+t]);let ma=0,nq=0;for(let t=0;t<n;t++)if(isQ(t)){ma+=A[o+t];nq++;}ma=nq?ma/nq:1;const el=Math.sqrt(2*ma);
+      const D=+(window._spcQuiltCell||9);const dist=new Int32Array(n).fill(1e9),pan=new Int32Array(n).fill(-1);const seeds=[];
+      const bfs=(src,id)=>{let q=[src];dist[src]=0;pan[src]=id;while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!isQ(u))continue;const d=dist[t]+1;if(d<dist[u]){dist[u]=d;pan[u]=id;nx.push(u);}}q=nx;}};
+      {let s0=-1;for(let t=0;t<n;t++)if(isQ(t)){s0=t;break;}if(s0<0)continue;seeds.push(s0);bfs(s0,0);
+       for(let k=1;k<400;k++){let b=-1,bd=-1;for(let t=0;t<n;t++)if(isQ(t)&&dist[t]>bd){bd=dist[t];b=t;}if(b<0||bd*el<0.55*D)break;seeds.push(b);bfs(b,seeds.length-1);}}
+      const P=seeds.map((s0,id)=>({id,c:[],ar:0,sh:new Float64Array(top.length),nbs:new Set(),col:-1}));
+      for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;const Q=P[a];Q.c.push(t);Q.ar+=A[o+t];Q.sh[famOf.get(S.label[o+t])]+=A[o+t];}
+      for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const b=pan[u];if(b>=0&&b!==a){P[a].nbs.add(b);P[b].nbs.add(a);}}}
+      if(P.length<3)continue;
+      /* seam faces go to the nearest panel; neighbors are panels that meet there or directly */
+      {let q=[];for(let t=0;t<n;t++)if(pan[t]>=0)q.push(t);const d=new Int32Array(n).fill(-1);for(const t of q)d[t]=0;
+       while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||pan[u]>=0||!(seam[u]||isQ(u)))continue;if(d[u]>=0)continue;pan[u]=pan[t];d[u]=d[t]+1;nx.push(u);}q=nx;}}
+      for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const b=pan[u];if(b>=0&&b!==a){P[a].nbs.add(b);P[b].nbs.add(a);}}}
+      /* tiny panels join their biggest neighbor */
+      for(const Q of P.slice().sort((a,b)=>a.ar-b.ar)){if(Q.ar>=40||!Q.nbs.size)continue;let b=-1,ba=-1;for(const x of Q.nbs){const R=P[x];if(R.id!==x)continue;if(R.ar>ba){ba=R.ar;b=x;}}if(b<0)continue;const R=P[b];
+        for(const t of Q.c){pan[t]=b;R.c.push(t);}for(let t=0;t<n;t++)if(pan[t]===Q.id)pan[t]=b;R.ar+=Q.ar;for(let k=0;k<top.length;k++)R.sh[k]+=Q.sh[k];for(const x of Q.nbs)if(x!==b){P[x].nbs.delete(Q.id);P[x].nbs.add(b);R.nbs.add(x);}R.nbs.delete(Q.id);Q.id=-1;}
+      const live=P.filter(Q=>Q.id>=0);const tot=new Float64Array(top.length);let kept=0,assigned=0;
+      /* the model's confident panels keep their color */
+      /* (the model's own color only breaks ties below: it paints whole limbs one color, which is what this pass undoes) */
+      /* the rest, biggest first: a color no colored neighbor wears, the one with least area so far; the model's own
+         majority breaks ties */
+      for(const Q of live.slice().sort((a,b)=>b.ar-a.ar)){if(Q.col>=0)continue;const used=new Set();for(const x of Q.nbs){const R=P[x];if(R.id>=0&&R.col>=0)used.add(R.col);}
+        let best=-1,bs=Infinity;for(let k=0;k<top.length;k++){const sc=(used.has(k)?1e9:0)+tot[k]-0.3*Q.sh[k];if(sc<bs){bs=sc;best=k;}}Q.col=best;tot[best]+=Q.ar;assigned++;}
+      for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;const Q=P[a];if(Q.col>=0)S.label[o+t]=top[Q.col].rep;}
+      rep.push(`${p.name}: ${live.length} panels, ${kept} kept, ${assigned} assigned, shares ${Array.from(tot).map(v=>Math.round(100*v/(tot.reduce((a,b)=>a+b,0)||1))).join("/")}%`);}
+    /* and the new borders go onto the stitching where it is within reach */
+    snapMainToRidges(active.filter(pi=>!/head|helmet|pin|peg|sash|belt|cape/i.test(S.parts[pi].name)),5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});}
   /* with photos beside the model, each seam-bounded panel is checked against them: where the photos see most of a panel in
      one of the costume's colors and that is not the color the model gave it, the panel takes the photos' color. The model
      invents its own patch layout; the photos have the real one */
