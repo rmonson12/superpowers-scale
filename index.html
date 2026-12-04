@@ -10365,6 +10365,15 @@ async function run(){S.patterned=false;
   /* the sculpt rules own the limbs and torso: they read the sculpted bands, hems and feathers and paint them, using the photos only for which paint goes where */
   if(!window._spcNoRules){try{S.roles=null;const rr=await sculptRules(active,regM,hid,photo);for(const r of rr)log('  '+r);}catch(e){console.warn(e);log('Sculpt rules failed: '+String(e&&e.message||e));}}
   for(const pi of active){log(`Finding the sculpted areas on ${S.parts[pi].name}…`);await tick();try{sculptAreaAt(S.offs[pi]);}catch(e){console.warn(e);}}
+  /* an inserted or covered face (peg, socket, cut face) is printed in the color beside it on its own piece: one paint per
+     hidden patch, the paint it borders most among the visible faces. No filament change inside a joint */
+  {let nh=0;for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3,nb=S.nb[pi];const lab=new Int32Array(n).fill(-1);let q=[];
+     /* hidden faces next to a visible one take that face's paint, then the paint spreads inward face by face: a peg or a
+        socket wall ends up in the paint of the surface it leaves, however big the hidden patch is as a whole */
+     for(let t=0;t<n;t++){if(!hid[o+t])continue;const m=new Map();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||hid[o+u])continue;const M=S.label[o+u];if(M>=0)m.set(M,(m.get(M)||0)+1);}let b=-1,bv=0;for(const [k,v] of m)if(v>bv){bv=v;b=k;}if(b>=0){lab[t]=b;q.push(t);}}
+     while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!hid[o+u]||lab[u]>=0)continue;lab[u]=lab[t];nx.push(u);}q=nx;}
+     for(let t=0;t<n;t++)if(hid[o+t]&&lab[t]>=0&&S.label[o+t]!==lab[t]){S.label[o+t]=lab[t];nh++;}}
+   (window._spcDbg=window._spcDbg||{}).hiddenOne=nh;}
   /* a pin or peg is one paint: its majority */
   for(const pi of active){if(!/(pin|peg)/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,m=new Map();for(let t=0;t<n;t++){const l=S.label[o+t];if(l>=0)m.set(l,(m.get(l)||0)+S.area[o+t]);}let b=-1,bv=0;for(const [k,v] of m)if(v>bv){bv=v;b=k;}if(b>=0)for(let t=0;t<n;t++)S.label[o+t]=b;}
   sumAreas();
@@ -10499,6 +10508,15 @@ function quiltPanels(active,regM){
   snapMainToRidges(active,5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});
   let moved=0;for(let i=0;i<S.nFaces;i++)if(S.label[i]!==before[i])moved+=S.area[i];
   rep.push(`borders re-cut to seams: ${Math.round(moved)} mm² moved`);
+  /* the real costume has big patches: a sliver or a fleck the model invents (under 30 mm², or thinner than ~1.2 mm on
+     average) is not a patch, and takes the color it borders most. Two rounds, so a sliver freed by the first goes too */
+  {let gone=0,ng=0;for(let round=0;round<2;round++)for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;
+     let ma=0;for(let t=0;t<n;t++)ma+=A[o+t];ma/=n;const el=Math.sqrt(2*ma);const seen=new Uint8Array(n);
+     for(let s0=0;s0<n;s0++){if(seen[s0]||!quilt.has(S.label[o+s0]))continue;const L0=S.label[o+s0],c=[s0];seen[s0]=1;let ar=0,be=0;const bd=new Map();
+       for(let h=0;h<c.length;h++){const t=c[h];ar+=A[o+t];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const M=S.label[o+u];if(M===L0){if(!seen[u]){seen[u]=1;c.push(u);}}else{be++;if(quilt.has(M))bd.set(M,(bd.get(M)||0)+1);}}}
+       if(!bd.size)continue;const thin=ar/Math.max(1,be*el);if(ar>=30&&thin>=0.6)continue;let b=-1,bv=0;for(const [k,v] of bd)if(v>bv){bv=v;b=k;}if(b<0)continue;
+       for(const t of c)S.label[o+t]=b;gone+=ar;ng++;}}
+   rep.push(`slivers dissolved: ${ng} (${Math.round(gone)} mm²)`);}
   /* with photos beside the model, each seam-bounded panel is checked against them: where the photos see most of a panel in
      one of the costume's colors and that is not the color the model gave it, the panel takes the photos' color. The model
      invents its own patch layout; the photos have the real one */
