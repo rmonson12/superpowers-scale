@@ -197,7 +197,7 @@ function renderPieces(){
 q("spcGo").onclick=()=>run().catch(e=>{q("spcGo").disabled=false;console.error(e);
   if(e.url){q("spcLog").innerHTML=`<span class="err">${esc(e.message)}</span>\n1. <a href="${esc(e.url)}" target="_blank" rel="noopener">Download the painted figure</a> (a .glb file — no extra Meshy credits)\n2. Drop it into box 3\n3. Click Color it again`;return;}
   log(e.message||String(e),true);});
-async function run(){
+async function run(){S.patterned=false;
   q("spcGo").disabled=true;q("spcSave").disabled=true;saveSet();S.keep=null;S.keepHard=null;S.skinReg=-1;S.pipeRegs=null;S.stripes=null;S.below=null;S.belowP=null;S.lineF=null;S.shoulderF=null;S.strokes=null;
   const detail=Math.max(0.1,+q("spcDetail").value||0.5), slots=Math.max(1,Math.min(16,+q("spcSlots").value||8));
   /* figure: box 2, or the model itself */
@@ -444,39 +444,39 @@ async function run(){
   await stepT('if window _spcNoRidge snapMainToRidges a');
   if(!window._spcNoRidge)snapMainToRidges(active,+(window._spcRidgeD||8));
   await stepT('if window _spcInner levelInner active re');
-  if(window._spcInner)levelInner(active,regM);
+  if(!S.patterned)if(window._spcInner)levelInner(active,regM);
   await stepT('if window _spcNoHipInner hipCapInner act');
-  if(!window._spcNoHipInner)hipCapInner(active,regM);
+  if(!S.patterned)if(!window._spcNoHipInner)hipCapInner(active,regM);
   await stepT('if window _spcNoRigSnap const rig active');
-  if(!window._spcNoRigSnap){const rig=active.filter(pi=>/leg/i.test(S.parts[pi].name)&&!/(thigh|calf)/i.test(S.parts[pi].name));if(rig.length)snapMainToRidges(rig,+(window._spcRigD||3));}
+  if(!window._spcNoRigSnap&&!S.patterned){const rig=active.filter(pi=>/leg/i.test(S.parts[pi].name)&&!/(thigh|calf)/i.test(S.parts[pi].name));if(rig.length)snapMainToRidges(rig,+(window._spcRigD||3));}
   await stepT('if window _spcRidgeCap ridgeCap active r');
-  if(window._spcRidgeCap)ridgeCap(active,regM);
+  if(!S.patterned)if(window._spcRidgeCap)ridgeCap(active,regM);
   await stepT('if window _spcCapThigh capToThighs activ');
-  if(window._spcCapThigh)capToThighs(active,regM);
+  if(!S.patterned)if(window._spcCapThigh)capToThighs(active,regM);
   await stepT('if window _spcThighCut thighCap active r');
-  if(window._spcThighCut)thighCap(active,regM);
+  if(!S.patterned)if(window._spcThighCut)thighCap(active,regM);
   await stepT('if window _spcNoThighPlane thighPlanes a');
-  if(!window._spcNoThighPlane)thighPlanes(active,regM);
+  if(!S.patterned)if(!window._spcNoThighPlane)thighPlanes(active,regM);
   await stepT('if window _spcNoTrim const t Date now tr');
-  if(!window._spcNoTrim){const t0=Date.now();trimStrips(active,regM);(window._spcDbg=window._spcDbg||{}).trimMs=Date.now()-t0;}
+  if(!S.patterned)if(!window._spcNoTrim){const t0=Date.now();trimStrips(active,regM);(window._spcDbg=window._spcDbg||{}).trimMs=Date.now()-t0;}
   await stepT('if window _spcNoMirrorTrim mirrorTrim ac');
-  if(!window._spcNoMirrorTrim)mirrorTrim(active,regM);
+  if(!S.patterned)if(!window._spcNoMirrorTrim)mirrorTrim(active,regM);
   await stepT('if window _spcNoBootRigid bootFromRigid ');
-  if(!window._spcNoBootRigid)bootFromRigid(active,regM);
+  if(!S.patterned)if(!window._spcNoBootRigid)bootFromRigid(active,regM);
   await stepT('if window _spcNoMirrorCap mirrorCap acti');
-  if(!window._spcNoMirrorCap)mirrorCap(active,regM);
+  if(!S.patterned)if(!window._spcNoMirrorCap)mirrorCap(active,regM);
   await stepT('if window _spcNoTorsoEdges torsoEdges ac');
-  if(!window._spcNoTorsoEdges)torsoEdges(active,regM);
+  if(!S.patterned)if(!window._spcNoTorsoEdges)torsoEdges(active,regM);
   await stepT('if window _spcNoTorso torsoTrim active r');
-  if(!window._spcNoTorso)torsoTrim(active,regM);
+  if(!S.patterned)if(!window._spcNoTorso)torsoTrim(active,regM);
   await stepT('if window _spcNoSpecks legSpecks active ');
-  if(!window._spcNoSpecks)legSpecks(active,hid);
+  if(!S.patterned)if(!window._spcNoSpecks)legSpecks(active,hid);
   await stepT('if window _spcNoIslands dropIslands acti');
   if(!window._spcNoIslands)dropIslands(active,2);
   await stepT('if window _spcNoGrayShine grayShine acti');
   if(!window._spcNoGrayShine)grayShine(active);
   await stepT('if window _spcNoGlove gloveTrim active r');
-  if(!window._spcNoGlove)gloveTrim(active,regM);
+  if(!S.patterned)if(!window._spcNoGlove)gloveTrim(active,regM);
   await stepT('if window _spcNoTwinMatch twinMatch acti');
   if(!window._spcNoTwinMatch)twinMatch(active,regM);
   await stepT('pinColors active hid regM');
@@ -487,29 +487,29 @@ async function run(){
   await stepT('_tr pre if window _spcNoShine shineToBla');
   _tr('pre');if(!window._spcNoShine)shineToBlack(active);
   await stepT('if window _spcNoCords try cordPiping act');
-  if(!window._spcNoCords)try{cordPiping(active,regM,hid,L);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoCords)try{cordPiping(active,regM,hid,L);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('if window _spcNoPiping try limbPiping ac');
-  if(!window._spcNoPiping)try{limbPiping(active,regM,hid,L);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoPiping)try{limbPiping(active,regM,hid,L);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('if window _spcNoCuff try cuffLine active');
-  if(!window._spcNoCuff)try{cuffLine(active,regM,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoCuff)try{cuffLine(active,regM,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('if window _spcNoEdgeSnap try logS Settin');
   if(!window._spcNoEdgeSnap)try{logS("Setting color edges onto the sculpt…");edgeSnap(active,hid,L);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('_tr edge');
   _tr('edge');
   await stepT('if window _spcNoBridge try bridgeStripes');
-  if(!window._spcNoBridge)try{bridgeStripes(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoBridge)try{bridgeStripes(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('_tr bridge');
   _tr('bridge');
   await stepT('if window _spcNoRedraw try redrawStripes');
-  if(!window._spcNoRedraw)try{redrawStripes(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoRedraw)try{redrawStripes(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('try mirrorArms active hid regM catch e w');
-  try{mirrorArms(active,hid,regM);}catch(e){(window._spcDbg=window._spcDbg||{}).mirrorArmsErr=String(e);}try{mirrorLegs(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned){try{mirrorArms(active,hid,regM);}catch(e){(window._spcDbg=window._spcDbg||{}).mirrorArmsErr=String(e);}try{mirrorLegs(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}}
   await stepT('if window _spcNoShoulder try shoulderPip');
-  if(!window._spcNoShoulder)try{shoulderPiping(active,regM,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
+  if(!S.patterned)if(!window._spcNoShoulder)try{shoulderPiping(active,regM,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   await stepT('_tr shoulder');
   _tr('shoulder');
   await stepT('if window _spcNoBlotch try limbBlotches ');
-  if(!window._spcNoBlotch)try{limbBlotches(active,hid);}catch(e){console.warn(e);}
+  if(!S.patterned)if(!window._spcNoBlotch)try{limbBlotches(active,hid);}catch(e){console.warn(e);}
   await stepT('if window _spcOldLines try log Drawing t');
   if(window._spcOldLines)try{log("Drawing the color lines clean…");smoothLines(active,hid);}catch(e){console.warn(e);window._spcDbgErr=String(e&&e.stack||e);}
   /* and a fine pass that also evens out the edges of the piping (eyes and brows stay as drawn) */
@@ -533,7 +533,7 @@ async function run(){
   /* legs are clothed on a figure with a painted suit: skin-tone patches on a thigh, calf or boot are smears off a
      photo (light on a red boot) and take the paint round them */
   await stepT('if S skinReg let ns for const pi of acti');
-  if(S.skinReg>=0){let ns=0;for(const pi of active){if(!/(thigh|calf|shin|leg|boot)/i.test(S.parts[pi].name)||/pin|peg/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,nb=S.nb[pi];
+  if(S.skinReg>=0&&!S.patterned){let ns=0;for(const pi of active){if(!/(thigh|calf|shin|leg|boot)/i.test(S.parts[pi].name)||/pin|peg/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,nb=S.nb[pi];
      /* each skin patch as a whole takes the paint along most of its border */
      const seen=new Uint8Array(n);for(let s0=0;s0<n;s0++){if(seen[s0]||S.label[o+s0]!==S.skinReg)continue;const c=[s0];seen[s0]=1;const bd=new Map();
        for(let h=0;h<c.length;h++){const t=c[h];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const l=S.label[o+u];if(l===S.skinReg){if(!seen[u]){seen[u]=1;c.push(u);}}else if(l>=0)bd.set(l,(bd.get(l)||0)+1);}}
@@ -541,7 +541,7 @@ async function run(){
    (window._spcDbg=window._spcDbg||{}).legSkin=ns;}
   /* below a glove or boot rim it is all glove or boot, whatever later passes did */
   await stepT('if S below for const pi of active const ');
-  if(S.below)for(const pi of active){const bl=S.below[pi];if(!bl)continue;const o=S.offs[pi],P=S.belowP[pi];for(let t=0;t<bl.length;t++)if(bl[t]&&S.label[o+t]!==P&&!(S.keep&&S.keep[o+t]&&S.label[o+t]===P))S.label[o+t]=P;}
+  if(S.below&&!S.patterned)for(const pi of active){const bl=S.below[pi];if(!bl)continue;const o=S.offs[pi],P=S.belowP[pi];for(let t=0;t<bl.length;t++)if(bl[t]&&S.label[o+t]!==P&&!(S.keep&&S.keep[o+t]&&S.label[o+t]===P))S.label[o+t]=P;}
   /* and any island smaller than 0.6 mm square (a fleck), on any piece, takes the paint round it */
   await stepT('let nfk for const pi of active const o S');
   {let nfk=0;for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3,nb=S.nb[pi],A=S.area,seen=new Uint8Array(n);
@@ -550,7 +550,7 @@ async function run(){
        if(ar>=1.2||!bd.size||c.some(t=>S.keepHard&&S.keepHard[o+t]))continue;let b=-1,bv=0;for(const [k,v] of bd)if(v>bv&&k>=0){bv=v;b=k;}if(b<0)continue;for(const t of c)S.label[o+t]=b;nfk+=c.length;}}
    (window._spcDbg=window._spcDbg||{}).flecks=nfk;}
   await stepT('try pipingRidges active hid catch e cons');
-  try{pipingRidges(active,hid);}catch(e){console.warn(e);(window._spcDbg=window._spcDbg||{}).pipingErr=String(e);}
+  if(!S.patterned)try{pipingRidges(active,hid);}catch(e){console.warn(e);(window._spcDbg=window._spcDbg||{}).pipingErr=String(e);}
   await stepT('_tr specks window _spcTrace window _spcT');
   _tr('specks');
   await stepT('if S lineF const rr for const pi in S li');
@@ -809,6 +809,11 @@ function quiltPanels(active,regM){
   /* only the costume's colors take part (white gloves and belts keep their own edges), and the paint itself resists more
      than in the ridge snap, so a border only moves when a seam is near, never to a shorter smooth line */
   const quilt=new Set();S.regions.forEach((r,x)=>{if(r.rgb){const l=C.lab(...r.rgb);if(Math.hypot(l[1],l[2])>20)quilt.add(x);}});
+  /* a patterned figure: seams found, and a limb wears 3+ costume colors in patches. The limb passes after this
+     (caps, trims, stripes, piping, blotches) all assume one suit color per limb and would paint the pattern out */
+  {let lim=0;for(const pi of active){if(!/(thigh|calf|leg|arm|boot|torso|body|figure)/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,ar=new Map();
+     for(let t=0;t<n;t++){const l=S.label[o+t];if(quilt.has(l))ar.set(l,(ar.get(l)||0)+S.area[o+t]);}let k=0;for(const v of ar.values())if(v>=60)k++;if(k>=3)lim++;}
+   S.patterned=lim>0;rep.push(`patterned: ${S.patterned} (${lim} pieces with 3+ costume colors)`);}
   snapMainToRidges(active,5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});
   let moved=0;for(let i=0;i<S.nFaces;i++)if(S.label[i]!==before[i])moved+=S.area[i];
   rep.push(`borders re-cut to seams: ${Math.round(moved)} mm² moved`);
@@ -2045,7 +2050,10 @@ function headFix(active,regM,hid,L){const rep=[];
      rep.push("faceOnly"+nf+" specks"+ns);}
     /* the hair's own paint, from the photos */
     let r=0,gg=0,b=0,w=0,nh=0;for(let t=0;t<n;t++){if(!hair[t])continue;nh++;if(hid[o+t])continue;const a=A[o+t];r+=S.raw[(o+t)*3]*a;gg+=S.raw[(o+t)*3+1]*a;b+=S.raw[(o+t)*3+2]*a;w+=a;}
-    if(w>0){const HR=S.regions.length;S.regions.push({id:HR,rgb:[r/w,gg/w,b/w],fil:-1,area:0,dE:0,patch:false,hair:true});
+    /* on a figure colored from a textured model the head wears what the model says (a gold helmet, a mask in two
+       paints), so those paints stay as solved; only a photo-painted head is given one hair paint on the hair filament */
+    if(w>0&&S.colored){rep.push("head keeps model paints (no hair region) "+C.rgb2hex([r/w,gg/w,b/w]));}
+    else if(w>0){const HR=S.regions.length;S.regions.push({id:HR,rgb:[r/w,gg/w,b/w],fil:-1,area:0,dE:0,patch:false,hair:true});
       for(let t=0;t<n;t++)if(hair[t])S.label[o+t]=HR;rep.push("hair "+C.rgb2hex([r/w,gg/w,b/w])+" "+(100*w/vis).toFixed(0)+"%");}
     /* eyes */
     let sL=0,sw=0;for(let t=0;t<n;t++)if(!hid[o+t]&&S.label[o+t]===F){sL+=L[(o+t)*3]*A[o+t];sw+=A[o+t];}const skinL=sw?sL/sw:70;
@@ -3566,6 +3574,9 @@ function matchFilaments(slots){
   /* the filaments already loaded in the file come first: a paint within reach of one of them takes it, so a figure painted
      before keeps its own palette instead of drifting to a near twin on the shelf */
   const hx=h=>String(h||'').replace('#','').slice(0,6).toUpperCase();
+  /* a darker or lighter shade of a file filament's own hue (a shaded gold helmet against the gold slot) is still that filament:
+     both colored (chroma 15+), hue within 30 degrees */
+  const sameHue=(a,b)=>{const ca=Math.hypot(a[1],a[2]),cb=Math.hypot(b[1],b[2]);if(ca<15||cb<15)return false;let dh=Math.abs(Math.atan2(a[2],a[1])-Math.atan2(b[2],b[1]))*180/Math.PI;if(dh>180)dh=360-dh;return dh<30;};
   const fileFil=[...new Set((((S.project&&S.project.ps)||{}).filament_colour||[]).map(hx).filter(h=>/^[0-9A-F]{6}$/.test(h)))].map(h=>{let i=C.PAL.findIndex(f=>hx(f.hex)===h);
     /* a file filament the shelf lacks is looked up in the library and put on the shelf: it is in the printer already */
     if(i<0&&typeof LIB!=="undefined"){const f=LIB.find(f=>hx(f.hex)===h);if(f){C.PAL.push({...f,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}}
@@ -3573,7 +3584,7 @@ function matchFilaments(slots){
     if(i<0){const k=(((S.project&&S.project.ps)||{}).filament_colour||[]).findIndex(c=>hx(c)===h);C.PAL.push({vendor:"",type:"PLA",color:"Filament "+(k+1)+" #"+h,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}return i;}).filter(i=>i>=0);
   if(fileFil.length)PL.length=0,PL.push(...palLab());
   (window._spcDbg=window._spcDbg||{}).fileFil=fileFil.map(i=>C.PAL[i].hex+" "+(C.PAL[i].color||""));
-  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);if(d<20&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i)+chromaPen(l,i);if(sc<bs){bs=sc;bd=d;b=i;}}
+  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);const hueOk=sameHue(l,PL[i]);if((d<20||(d<45&&hueOk))&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i)+chromaPen(l,i);if(sc<bs){bs=sc;bd=d;b=i;}}
     if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});
   assign();
   for(;;){const used=new Map();S.regions.forEach(r=>used.set(r.fil,(used.get(r.fil)||0)+r.area));
