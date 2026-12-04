@@ -701,7 +701,7 @@ async function run(){S.patterned=false;
         socket wall ends up in the paint of the surface it leaves, however big the hidden patch is as a whole */
      for(let t=0;t<n;t++){if(!hid[o+t])continue;const m=new Map();for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||hid[o+u])continue;const M=S.label[o+u];if(M>=0)m.set(M,(m.get(M)||0)+1);}let b=-1,bv=0;for(const [k,v] of m)if(v>bv){bv=v;b=k;}if(b>=0){lab[t]=b;q.push(t);}}
      while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!hid[o+u]||lab[u]>=0)continue;lab[u]=lab[t];nx.push(u);}q=nx;}
-     for(let t=0;t<n;t++)if(hid[o+t]&&lab[t]>=0&&S.label[o+t]!==lab[t]){S.label[o+t]=lab[t];nh++;}}
+     for(let t=0;t<n;t++)if(hid[o+t]&&lab[t]>=0&&S.label[o+t]!==lab[t]&&!(S.keepHard&&S.keepHard[o+t])){S.label[o+t]=lab[t];nh++;}}
    (window._spcDbg=window._spcDbg||{}).hiddenOne=nh;}
   /* a pin or peg is one paint: its majority */
   for(const pi of active){if(!/(pin|peg)/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,m=new Map();for(let t=0;t<n;t++){const l=S.label[o+t];if(l>=0)m.set(l,(m.get(l)||0)+S.area[o+t]);}let b=-1,bv=0;for(const [k,v] of m)if(v>bv){bv=v;b=k;}if(b>=0)for(let t=0;t<n;t++)S.label[o+t]=b;}
@@ -814,6 +814,13 @@ function seamFaces(v,f,nb){ /* faces on an inward crease of 15° or more, plus o
    the seams. Where a colored model is given, its seams are read (they are sharper there than on the print mesh), carried
    onto the print faces, and every border between two main paints is re-cut so it runs along a seam wherever one is near:
    the same minimum cut as the ridge snap, with the seams as the cheap path. Figures without seams are untouched. */
+/* faces sunken below the surface smoothed at about 1 mm: the sculpted quilt stitching on a print piece */
+function grooveFaces(pi){const p=S.parts[pi],v=p.m.v,f=p.m.f,nv=v.length/3,n=f.length/3;const adj=Array.from({length:nv},()=>[]);
+  for(let t=0;t<n;t++){const a=f[t*3],b=f[t*3+1],c=f[t*3+2];adj[a].push(b,c);adj[b].push(a,c);adj[c].push(a,b);}
+  let V=Float32Array.from(v);for(let it=0;it<35;it++){const N=new Float32Array(V.length);for(let i=0;i<nv;i++){const ad=adj[i];if(!ad.length){N[i*3]=V[i*3];N[i*3+1]=V[i*3+1];N[i*3+2]=V[i*3+2];continue;}let x=0,y=0,z=0;for(const j of ad){x+=V[j*3];y+=V[j*3+1];z+=V[j*3+2];}const k=ad.length;N[i*3]=0.5*V[i*3]+0.5*x/k;N[i*3+1]=0.5*V[i*3+1]+0.5*y/k;N[i*3+2]=0.5*V[i*3+2]+0.5*z/k;}V=N;}
+  const fn=C.faceNormals(p.m,null);const vn=new Float32Array(nv*3);for(let t=0;t<n;t++)for(let k=0;k<3;k++){const i=f[t*3+k];vn[i*3]+=fn[t*3];vn[i*3+1]+=fn[t*3+1];vn[i*3+2]+=fn[t*3+2];}
+  const off=new Float32Array(nv);for(let i=0;i<nv;i++){const L=Math.hypot(vn[i*3],vn[i*3+1],vn[i*3+2])||1;off[i]=((v[i*3]-V[i*3])*vn[i*3]+(v[i*3+1]-V[i*3+1])*vn[i*3+1]+(v[i*3+2]-V[i*3+2])*vn[i*3+2])/L;}
+  const g=new Uint8Array(n);for(let t=0;t<n;t++){const d=(off[f[t*3]]+off[f[t*3+1]]+off[f[t*3+2]])/3;if(d<-0.04)g[t]=1;}return g;}
 function quiltPanels(active,regM,hid){
   const rep=[];if(!(S.colored&&S.colSources&&S.alM)){(window._spcDbg=window._spcDbg||{}).quilt=["no colored model"];return;}
   const pts=[],flag=[];let ns=0,nt=0;
@@ -861,22 +868,17 @@ function quiltPanels(active,regM,hid){
     rep.push("color families: "+top.map(f=>C.rgb2hex(S.regions[f.rep].rgb)).join(" "));
     if(top.length>=3)for(const pi of active){const p=S.parts[pi];if(/head|helmet|pin|peg|sash|belt|cape/i.test(p.name))continue;const o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;let seam=(cheapMap.get(pi)||new Uint8Array(n)).slice();
       /* the seam band is thin and gappy: widened by two rings so it really parts the panels */
-      /* the costume is a diagonal diamond quilt (the photos): cells about 6.5 mm across (window._spcQuiltCell) on a
-         lattice of two 45-degree line families wrapped round the piece's long axis. The sculpt's own stitching is too
-         incomplete to bound the cells, so the lattice is laid out from the piece's axis and the ridge snap afterwards
-         pulls cell borders onto whatever stitching is near */
-      const isQ=t=>famOf.has(S.label[o+t]);const v=p.m.v,f=p.m.f;
-      const cen=[0,0,0];let mm=0;for(let i2=0;i2<v.length;i2+=3){cen[0]+=v[i2];cen[1]+=v[i2+1];cen[2]+=v[i2+2];mm++;}cen[0]/=mm;cen[1]/=mm;cen[2]/=mm;
-      const cov=[[0,0,0],[0,0,0],[0,0,0]];for(let i2=0;i2<v.length;i2+=3){const d=[v[i2]-cen[0],v[i2+1]-cen[1],v[i2+2]-cen[2]];for(let a=0;a<3;a++)for(let b=0;b<3;b++)cov[a][b]+=d[a]*d[b];}
-      let ax=[0,0,1];for(let it=0;it<30;it++){const y=[0,1,2].map(a=>cov[a][0]*ax[0]+cov[a][1]*ax[1]+cov[a][2]*ax[2]);const L2=Math.hypot(...y)||1;ax=y.map(x=>x/L2);}
-      const u0=Math.abs(ax[2])<0.9?[0,0,1]:[1,0,0];let e1=[u0[1]*ax[2]-u0[2]*ax[1],u0[2]*ax[0]-u0[0]*ax[2],u0[0]*ax[1]-u0[1]*ax[0]];const L1=Math.hypot(...e1);e1=e1.map(x=>x/L1);
-      const e2=[ax[1]*e1[2]-ax[2]*e1[1],ax[2]*e1[0]-ax[0]*e1[2],ax[0]*e1[1]-ax[1]*e1[0]];
-      const H=new Float32Array(n),TH=new Float32Array(n),RR=new Float32Array(n);
-      for(let t=0;t<n;t++){const a=f[t*3]*3,b=f[t*3+1]*3,c=f[t*3+2]*3;const x=(v[a]+v[b]+v[c])/3-cen[0],y=(v[a+1]+v[b+1]+v[c+1])/3-cen[1],z=(v[a+2]+v[b+2]+v[c+2])/3-cen[2];
-        const p1=x*e1[0]+y*e1[1]+z*e1[2],p2=x*e2[0]+y*e2[1]+z*e2[2];H[t]=x*ax[0]+y*ax[1]+z*ax[2];TH[t]=Math.atan2(p2,p1);RR[t]=Math.hypot(p1,p2);}
-      const rs=[];for(let t=0;t<n;t++)if(isQ(t))rs.push(RR[t]);rs.sort((a,b)=>a-b);const R=rs.length?rs[rs.length>>1]:10;
-      const D=+(window._spcQuiltCell||6.5),sc=D/Math.SQRT2;const keyOf=new Map();const pan=new Int32Array(n).fill(-1);const seeds=[];
-      for(let t=0;t<n;t++){if(!isQ(t))continue;const arc=TH[t]*R;const a=Math.floor((arc+H[t])/sc),b=Math.floor((arc-H[t])/sc);const k=a*100000+b;let id=keyOf.get(k);if(id==null){id=seeds.length;seeds.push(t);keyOf.set(k,id);}pan[t]=id;}
+      /* a crazy quilt: irregular patches, about 11 mm across on the torso and 8 mm on the limbs (window._spcQuiltCell
+         scales both), laid out as geodesic cells round seeds dropped at random with a minimum spacing, so no two cells
+         are alike; the ridge snap afterwards pulls the borders onto the sculpt's own stitching where it is near */
+      const isQ=t=>famOf.has(S.label[o+t]);let ma=0,nq=0;for(let t=0;t<n;t++)if(isQ(t)){ma+=A[o+t];nq++;}ma=nq?ma/nq:1;const el=Math.sqrt(2*ma);
+      const D=(/torso|body|chest/i.test(p.name)?11:8)*(+(window._spcQuiltCell||1));const dist=new Int32Array(n).fill(1e9),pan=new Int32Array(n).fill(-1);const seeds=[];
+      const bfs=(src,id)=>{let q=[src];dist[src]=0;pan[src]=id;while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!isQ(u))continue;const d=dist[t]+1;if(d<dist[u]){dist[u]=d;pan[u]=id;nx.push(u);}}q=nx;}};
+      {let rs=12345+pi*7919;const rnd=()=>{rs=(rs*1103515245+12345)&0x7fffffff;return rs/0x7fffffff;};const cand=[];for(let t=0;t<n;t++)if(isQ(t))cand.push(t);
+       for(let k=cand.length-1;k>0;k--){const r=Math.floor(rnd()*(k+1));const x=cand[k];cand[k]=cand[r];cand[r]=x;}
+       const minHop=0.72*D/el;for(const t of cand){if(dist[t]*1<minHop&&seeds.length)continue;if(dist[t]<minHop)continue;seeds.push(t);bfs(t,seeds.length-1);if(seeds.length>600)break;}
+       /* anything left unreached (a cell cut off by a glove or a seam) joins the nearest cell */
+       let q=[];for(let t=0;t<n;t++)if(pan[t]>=0)q.push(t);while(q.length){const nx=[];for(const t of q)for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0||!isQ(u)||pan[u]>=0)continue;pan[u]=pan[t];nx.push(u);}q=nx;}}
       const P=seeds.map((s0,id)=>({id,c:[],ar:0,sh:new Float64Array(top.length),nbs:new Set(),col:-1}));
       for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;const Q=P[a];Q.c.push(t);Q.ar+=A[o+t];Q.sh[famOf.get(S.label[o+t])]+=A[o+t];}
       for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const b=pan[u];if(b>=0&&b!==a){P[a].nbs.add(b);P[b].nbs.add(a);}}}
@@ -890,19 +892,20 @@ function quiltPanels(active,regM,hid){
         for(const t of Q.c){pan[t]=b;R.c.push(t);}for(let t=0;t<n;t++)if(pan[t]===Q.id)pan[t]=b;R.ar+=Q.ar;for(let k=0;k<top.length;k++)R.sh[k]+=Q.sh[k];for(const x of Q.nbs)if(x!==b){P[x].nbs.delete(Q.id);P[x].nbs.add(b);R.nbs.add(x);}R.nbs.delete(Q.id);Q.id=-1;}
       const live=P.filter(Q=>Q.id>=0);const tot=new Float64Array(top.length);let kept=0,assigned=0;
       /* the model's confident panels keep their color */
-      /* the photos first: a cell the photos see mostly in one costume color takes it */
-      let fromPhoto=0;if(S.photoRaw){const pr=S.photoRaw,TL=top.map(f=>RL[f.rep]);
-        for(const Q of live){let cov=0;const vt=new Float64Array(top.length);for(const t of Q.c){const i2=(o+t)*3;if(pr[i2]<0||hid[o+t])continue;const l=C.lab(pr[i2],pr[i2+1],pr[i2+2]);let b=-1,bd=30;for(let k=0;k<top.length;k++){const d=Math.sqrt(0.25*(l[0]-TL[k][0])**2+(l[1]-TL[k][1])**2+(l[2]-TL[k][2])**2);if(d<bd){bd=d;b=k;}}if(b<0)continue;cov+=A[o+t];vt[b]+=A[o+t];}
-          if(cov<0.35*Q.ar)continue;let b=0;for(let k=1;k<top.length;k++)if(vt[k]>vt[b])b=k;if(vt[b]>=0.55*cov){Q.col=b;tot[b]+=Q.ar;fromPhoto++;}}}
-      kept=fromPhoto;
+      /* no photo vote: photos of a differently sculpted toy project onto the wrong cells and clump the colors */
       /* the rest, biggest first: a color no colored neighbor wears, the one with least area so far; the model's own
          majority breaks ties */
       for(const Q of live.slice().sort((a,b)=>b.ar-a.ar)){if(Q.col>=0)continue;const used=new Set();for(const x of Q.nbs){const R=P[x];if(R.id>=0&&R.col>=0)used.add(R.col);}
         let best=-1,bs=Infinity;for(let k=0;k<top.length;k++){const sc=(used.has(k)?1e9:0)+tot[k]-0.3*Q.sh[k];if(sc<bs){bs=sc;best=k;}}Q.col=best;tot[best]+=Q.ar;assigned++;}
       for(let t=0;t<n;t++){const a=pan[t];if(a<0)continue;const Q=P[a];if(Q.col>=0)S.label[o+t]=top[Q.col].rep;}
       rep.push(`${p.name}: ${live.length} panels, ${kept} kept, ${assigned} assigned, shares ${Array.from(tot).map(v=>Math.round(100*v/(tot.reduce((a,b)=>a+b,0)||1))).join("/")}%`);}
-    /* and the new borders go onto the stitching where it is within reach */
-    snapMainToRidges(active.filter(pi=>!/head|helmet|pin|peg|sash|belt|cape/i.test(S.parts[pi].name)),5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});}
+    /* the sculpt's own stitching: faces that lie sunken below the surface smoothed at ~1 mm, added to the seam map */
+    for(const pi of active){const p=S.parts[pi];if(/head|helmet|pin|peg|sash|belt|cape/i.test(p.name))continue;try{const g=grooveFaces(pi);let m=cheapMap.get(pi);if(!m){m=new Uint8Array(g.length);cheapMap.set(pi,m);}let k=0;for(let t=0;t<g.length;t++)if(g[t]){m[t]=1;k++;}rep.push(`${p.name}: ${(100*k/g.length).toFixed(1)}% sculpted stitching`);}catch(e){console.warn(e);}}
+    /* the collar is costume (green on this suit): white on the torso above the chest is not a belt */
+    {const grn=top.find(f=>{const h=f.h;return h>110&&h<190;});for(const pi of active){const p=S.parts[pi];if(!/torso|body|chest/i.test(p.name)||!grn)continue;const o=S.offs[pi],n=p.m.f.length/3,g=pieceGeo(pi,regM);let z0=Infinity,z1=-Infinity;for(let t=0;t<n;t++){const z=g.c[t*3+2];if(z<z0)z0=z;if(z>z1)z1=z;}
+       let k=0;for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(!r||!r.rgb)continue;const l=C.lab(...r.rgb);if(l[0]>80&&Math.hypot(l[1],l[2])<12&&g.c[t*3+2]>z0+0.78*(z1-z0)){S.label[o+t]=grn.rep;S.keepHard=S.keepHard||new Uint8Array(S.nFaces);S.keepHard[o+t]=1;k++;}}rep.push(`collar: ${k} faces to costume`);}}
+    /* the borders go onto the stitching only on request: with the stitching this dense the snap floods whole cells */
+    if(window._spcQuiltSnap)snapMainToRidges(active.filter(pi=>!/head|helmet|pin|peg|sash|belt|cape/i.test(S.parts[pi].name)),5,{cheapMap,maxMove:0.7,dataW:0.12,pair:(a,b)=>quilt.has(a)&&quilt.has(b)});}
   /* with photos beside the model, each seam-bounded panel is checked against them: where the photos see most of a panel in
      one of the costume's colors and that is not the color the model gave it, the panel takes the photos' color. The model
      invents its own patch layout; the photos have the real one */
