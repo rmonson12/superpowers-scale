@@ -11808,7 +11808,14 @@ function headFix(active,regM,hid,L){const rep=[];
            /* dark flecks on the front of the face, in bands: the lowest band in the lower half of the head is the mustache
               (the brows are a band higher up) */
            let seed=[];for(let t=0;t<n;t++){const i=o+t;if(hid[i]||S.label[i]!==F)continue;if(g.fn[t*3]*fx+g.fn[t*3+1]*fy<0.2)continue;if(L[i*3]<35&&Math.abs(al(t))<0.9*sepM)seed.push(t);}
-           seed.sort((a,b)=>g.c[a*3+2]-g.c[b*3+2]);{let cut=seed.length;for(let k=1;k<seed.length;k++)if(g.c[seed[k]*3+2]-g.c[seed[k-1]*3+2]>1.0){cut=k;break;}seed=seed.slice(0,cut);}
+           seed.sort((a,b)=>g.c[a*3+2]-g.c[b*3+2]);let upper=[];{let cut=seed.length;for(let k=1;k<seed.length;k++)if(g.c[seed[k]*3+2]-g.c[seed[k-1]*3+2]>1.0){cut=k;break;}upper=seed.slice(cut);seed=seed.slice(0,cut);}
+           /* brows from the upper band of flecks when the ridge test found none: per side, a band from the eye top up to the brim */
+           if(!nbw&&upper.length>=20){const pct=(arr,p)=>arr[Math.min(arr.length-1,Math.floor(arr.length*p))];let nb2=0;
+             for(const side of [-1,1]){const u=upper.filter(t=>al(t)*side>0);if(u.length<10)continue;const zs=u.map(t=>g.c[t*3+2]).sort((a,b)=>a-b),xs=u.map(t=>al(t)*side).sort((a,b)=>a-b),fs=u.map(fw).sort((a,b)=>a-b);
+               const zl=pct(zs,0.4),zh=pct(zs,0.92)+0.1,xi=pct(xs,0.03),xo=pct(xs,0.97),fm=pct(fs,0.5),w=xo-xi;
+               for(let t=0;t<n;t++){const i=o+t;if(hid[i]||S.label[i]!==F)continue;const x=al(t)*side;if(x<xi-0.1*w||x>xo+0.1*w)continue;const z=g.c[t*3+2];if(z<zl||z>zh)continue;if(g.fn[t*3]*fx+g.fn[t*3+1]*fy<0.25||fw(t)>fm+1.0)continue;
+                 S.keepHard=S.keepHard||new Uint8Array(S.nFaces);S.label[i]=HRi;S.keep[i]=1;S.keepHard[i]=1;nb2++;}}
+             rep.push("brows from flecks "+nb2);}
            let sa=0,zm=0;for(const t of seed){sa+=A[o+t];zm+=g.c[t*3+2];}zm=seed.length?zm/seed.length:0;if(zm>z0+0.42*H_){rep.push("no mustache (dark band too high)");seed=[];}
            if(seed.length>=20&&sa>0.6){const zs=seed.map(t=>g.c[t*3+2]).sort((a,b)=>a-b),as=seed.map(al).sort((a,b)=>a-b),fs=seed.map(fw).sort((a,b)=>a-b);
              const za=zs[Math.floor(zs.length*0.03)],zb=zs[Math.floor(zs.length*0.97)],aa=as[Math.floor(as.length*0.03)],ab=as[Math.floor(as.length*0.97)],fmed=fs[Math.floor(fs.length*0.5)];
