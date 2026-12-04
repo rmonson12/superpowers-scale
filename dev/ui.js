@@ -839,11 +839,11 @@ function quiltPanels(active,regM){
   rep.push(`borders re-cut to seams: ${Math.round(moved)} mm² moved`);
   /* the real costume has big patches: a sliver or a fleck the model invents (under 30 mm², or thinner than ~1.2 mm on
      average) is not a patch, and takes the color it borders most. Two rounds, so a sliver freed by the first goes too */
-  {let gone=0,ng=0;for(let round=0;round<2;round++)for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;
+  {let gone=0,ng=0;for(let round=0;round<3;round++)for(const pi of active){const p=S.parts[pi],o=S.offs[pi],n=p.m.f.length/3,nb=S.nb[pi],A=S.area;
      let ma=0;for(let t=0;t<n;t++)ma+=A[o+t];ma/=n;const el=Math.sqrt(2*ma);const seen=new Uint8Array(n);
      for(let s0=0;s0<n;s0++){if(seen[s0]||!quilt.has(S.label[o+s0]))continue;const L0=S.label[o+s0],c=[s0];seen[s0]=1;let ar=0,be=0;const bd=new Map();
        for(let h=0;h<c.length;h++){const t=c[h];ar+=A[o+t];for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;const M=S.label[o+u];if(M===L0){if(!seen[u]){seen[u]=1;c.push(u);}}else{be++;if(quilt.has(M))bd.set(M,(bd.get(M)||0)+1);}}}
-       if(!bd.size)continue;const thin=ar/Math.max(1,be*el);if(ar>=30&&thin>=0.6)continue;let b=-1,bv=0;for(const [k,v] of bd)if(v>bv){bv=v;b=k;}if(b<0)continue;
+       if(!bd.size)continue;const thin=ar/Math.max(1,be*el);if(ar>=60&&thin>=1.0)continue;let b=-1,bv=0;for(const [k,v] of bd)if(v>bv){bv=v;b=k;}if(b<0)continue;
        for(const t of c)S.label[o+t]=b;gone+=ar;ng++;}}
    rep.push(`slivers dissolved: ${ng} (${Math.round(gone)} mm²)`);}
   /* with photos beside the model, each seam-bounded panel is checked against them: where the photos see most of a panel in
