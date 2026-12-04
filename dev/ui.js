@@ -415,6 +415,9 @@ async function run(){S.patterned=false;
   smoothHems(active);
   if(S.colored&&S.photoRaw)photoOverride(active);
   if(!window._spcNoQuilt)quiltPanels(active,regM);
+  /* on a patterned figure the seam cut is the last word on the costume: the finishing passes below may touch skin,
+     gloves, belts and hidden faces, but a costume patch they repaint goes back to the seam cut at the end */
+  if(S.patterned){S.quiltLab=S.label.slice();S.quiltSet=new Set();S.regions.forEach((r,x)=>{if(r.rgb){const l=C.lab(...r.rgb);if(Math.hypot(l[1],l[2])>20)S.quiltSet.add(x);}});}
   /* the finishing passes run one at a time with a breath between them, so the page keeps painting progress and a slow pass shows up by name in _spcDbg.post */
   const _post=((window._spcDbg=window._spcDbg||{}).post=[]);let _pt=performance.now(),_pk=0;const _PN=66;
   const stepT=async(tag)=>{if(window._spcSnap)window._spcSnap('step:'+tag,S.label,x=>S.regions[x]&&S.regions[x].rgb,hid);_post.push([tag,Math.round(performance.now()-_pt)]);_pk++;logS("Finishing the paint… ("+_pk+"/"+_PN+")",_pk/_PN);await tick();_pt=performance.now();};
@@ -643,7 +646,7 @@ async function run(){S.patterned=false;
   await stepT('sumAreas');
   sumAreas();
   await stepT('const R n S regions length const keep S ');
-  const R0n=S.regions.length;{const keep=S.regions.map((r,i)=>r.area>0?i:-1).filter(i=>i>=0),mp=new Map(keep.map((x,i)=>[x,i]));S._mp1=mp;
+  const R0n=S.regions.length;{const qu=new Set();if(S.patterned&&S.quiltLab)for(let i=0;i<S.nFaces;i++){const a=S.quiltLab[i];if(a>=0&&S.quiltSet.has(a))qu.add(a);}const keep=S.regions.map((r,i)=>(r.area>0||qu.has(i))?i:-1).filter(i=>i>=0),mp=new Map(keep.map((x,i)=>[x,i]));S._mp1=mp;
     S.regions=keep.map((x,i)=>({...S.regions[x],id:i}));S.label=S.label.map(x=>x<0?-1:mp.get(x));sumAreas();}
   await stepT('S regions sort a b b area a area const o');
   S.regions.sort((a,b)=>b.area-a.area);{const ord=new Map(S.regions.map((r,i)=>[r.id,i]));S._remap=Array.from({length:R0n},(_,x)=>S._mp1.has(x)?ord.get(S._mp1.get(x)):-1);S.regions.forEach((r,i)=>r.id=i);S.label=S.label.map(x=>x<0?-1:ord.get(x));}
@@ -656,6 +659,10 @@ async function run(){S.patterned=false;
   /* leftovers go after the paint colors are measured, so the flesh tone is read from the face, not the shadowed neck */
   await stepT('if window _spcNoStrays dropStrays active');
   if(!window._spcNoStrays){dropStrays(active,hid,photo);sumAreas();}
+  /* the seam cut comes back on every costume face (region ids are compacted by now, so through the remap) */
+  if(S.patterned&&S.quiltLab&&S._remap){const rm=S._remap,qs=new Set([...S.quiltSet].map(x=>rm[x]).filter(x=>x>=0));let back=0;
+    for(let i=0;i<S.nFaces;i++){const a0=S.quiltLab[i];if(a0<0||!S.quiltSet.has(a0))continue;const a=rm[a0],b=S.label[i];if(a<0||a===b||(b>=0&&!qs.has(b)))continue;S.label[i]=a;back++;}
+    (window._spcDbg=window._spcDbg||{}).quiltBack=back;sumAreas();}
   /* last of all: on a piped limb the stripe paint is the traced stripe and the glove or boot, nothing else */
   await stepT('if S lineF const rm S _remap null let nz');
   if(S.lineF){const rm=S._remap||null;let nz=0;for(const pi in S.lineF){const F=S.lineF[pi],o=S.offs[pi],n=F.ok.length;const P=rm?rm[F.P]:F.P,B=rm?rm[F.B]:F.B;if(P==null||P<0||B==null||B<0)continue;
@@ -687,6 +694,9 @@ async function run(){S.patterned=false;
   /* the sculpt rules own the limbs and torso: they read the sculpted bands, hems and feathers and paint them, using the photos only for which paint goes where */
   if(!window._spcNoRules){try{S.roles=null;const rr=await sculptRules(active,regM,hid,photo);for(const r of rr)log('  '+r);}catch(e){console.warn(e);log('Sculpt rules failed: '+String(e&&e.message||e));}}
   for(const pi of active){log(`Finding the sculpted areas on ${S.parts[pi].name}…`);await tick();try{sculptAreaAt(S.offs[pi]);}catch(e){console.warn(e);}}
+  /* a pin or peg is one paint: its majority */
+  for(const pi of active){if(!/(^|[^a-z])(pin|peg)([^a-z]|$)/i.test(S.parts[pi].name))continue;const o=S.offs[pi],n=S.parts[pi].m.f.length/3,m=new Map();for(let t=0;t<n;t++){const l=S.label[o+t];if(l>=0)m.set(l,(m.get(l)||0)+S.area[o+t]);}let b=-1,bv=0;for(const [k,v] of m)if(v>bv){bv=v;b=k;}if(b>=0)for(let t=0;t<n;t++)S.label[o+t]=b;}
+  sumAreas();
   matchFilaments(slots);
   if(S.patterned)try{shadeTwins(active);}catch(e){console.warn(e);}
   S.undo=[];q("spcUndo").disabled=true;S.selected=-1;
@@ -2097,7 +2107,9 @@ function headFix(active,regM,hid,L){const rep=[];
       S.keepHard=S.keepHard||new Uint8Array(S.nFaces);for(const e of pair)for(const t of e.c){S.keep[o+t]=1;S.keepHard[o+t]=1;}
       rep.push("eyes"+pair.length+" faces"+ne);
       /* eyebrows: brown, the hair's paint */
-      {const HRi=S.regions.findIndex(r=>r.hair);let nbw=0;
+      {let HRi=S.regions.findIndex(r=>r.hair);let nbw=0;
+       /* a head with no hair paint (a helmet from a textured model) still gets brown brows and a mustache on the hair filament */
+       if(HRi<0){HRi=S.regions.length;S.regions.push({id:HRi,rgb:[0.36,0.23,0.1],fil:-1,area:0,dE:0,patch:false,hair:true});}
        if(HRi>=0){const brow=new Uint8Array(n);
          /* the brows sit on the sculpted brow ridge: above each eye, from just inside it to past its outer corner,
             on surface that stands well proud of the 0.5 mm round it (photos are too soft to show a brow) */
@@ -2116,7 +2128,26 @@ function headFix(active,regM,hid,L){const rep=[];
            for(let h=0;h<c.length;h++){const t=c[h];ar+=A[o+t];for(let k=0;k<3;k++){const u=nb[t*3+k];if(u>=0&&brow[u]&&!sb[u]){sb[u]=1;c.push(u);}}}
            if(ar<0.4)continue;S.keepHard=S.keepHard||new Uint8Array(S.nFaces);for(const t of c){S.label[o+t]=HRi;S.keep[o+t]=1;S.keepHard[o+t]=1;}nbw+=c.length;
            for(let it=0;it<2;it++){const add=[];for(const t of c)for(let k=0;k<3;k++){const u=nb[t*3+k];if(u<0||S.label[o+u]!==F)continue;let c2=0;for(let k2=0;k2<3;k2++){const v=nb[u*3+k2];if(v>=0&&S.label[o+v]===HRi)c2++;}if(c2>=2)add.push(u);}for(const u of add){S.label[o+u]=HRi;S.keep[o+u]=1;c.push(u);}}}}
-       rep.push("brows"+nbw);}}else rep.push("eyes0 (cand "+eyes.length+")");}
+       rep.push("brows"+nbw);
+         /* mustache: the model or photos leave dark flecks on the skin under the nose; those seed a band whose shape is
+            a handlebar (thick in the middle, drooping and thinning to the mouth corners), the nose tip left out */
+         try{const e0=pair[0],e1=pair[1],sepM=Math.hypot(e0.x-e1.x,e0.y-e1.y);let wx=e1.x-e0.x,wy=e1.y-e0.y;const wl=Math.hypot(wx,wy)||1;wx/=wl;wy/=wl;
+           let hx=0,hy=0,hn=0;for(let t=0;t<n;t++){hx+=g.c[t*3];hy+=g.c[t*3+1];hn++;}hx/=hn;hy/=hn;const mx=(e0.x+e1.x)/2,my=(e0.y+e1.y)/2;let fx=mx-hx,fy=my-hy;const fl=Math.hypot(fx,fy)||1;fx/=fl;fy/=fl;
+           const al=t=>(g.c[t*3]-mx)*wx+(g.c[t*3+1]-my)*wy,fw=t=>(g.c[t*3]-mx)*fx+(g.c[t*3+1]-my)*fy,ez=(e0.z+e1.z)/2;
+           /* dark flecks on the front of the face, in bands: the lowest band in the lower half of the head is the mustache
+              (the brows are a band higher up) */
+           let seed=[];for(let t=0;t<n;t++){const i=o+t;if(hid[i]||S.label[i]!==F)continue;if(g.fn[t*3]*fx+g.fn[t*3+1]*fy<0.2)continue;if(L[i*3]<35&&Math.abs(al(t))<0.9*sepM)seed.push(t);}
+           seed.sort((a,b)=>g.c[a*3+2]-g.c[b*3+2]);{let cut=seed.length;for(let k=1;k<seed.length;k++)if(g.c[seed[k]*3+2]-g.c[seed[k-1]*3+2]>1.0){cut=k;break;}seed=seed.slice(0,cut);}
+           let sa=0,zm=0;for(const t of seed){sa+=A[o+t];zm+=g.c[t*3+2];}zm=seed.length?zm/seed.length:0;if(zm>z0+0.42*H_){rep.push("no mustache (dark band too high)");seed=[];}
+           if(seed.length>=20&&sa>0.6){const zs=seed.map(t=>g.c[t*3+2]).sort((a,b)=>a-b),as=seed.map(al).sort((a,b)=>a-b),fs=seed.map(fw).sort((a,b)=>a-b);
+             const za=zs[Math.floor(zs.length*0.03)],zb=zs[Math.floor(zs.length*0.97)],aa=as[Math.floor(as.length*0.03)],ab=as[Math.floor(as.length*0.97)],fmed=fs[Math.floor(fs.length*0.5)];
+             const ac=(aa+ab)/2,half=(ab-aa)/2+0.6;const mus=new Uint8Array(n);let nm=0;
+             for(let t=0;t<n;t++){const i=o+t;if(hid[i]||S.label[i]!==F)continue;const tt=Math.abs(al(t)-ac)/half;if(tt>=1)continue;const z=g.c[t*3+2];
+               if(z<=za+0.15-1.1*tt*tt||z>=zb+0.3-0.9*tt*tt)continue;if(g.fn[t*3]*fx+g.fn[t*3+1]*fy<0.25)continue;if(fw(t)>fmed+1.2)continue;mus[t]=1;}
+             for(let it=0;it<2;it++){const nx=mus.slice();for(let t=0;t<n;t++){if(hid[o+t]||(S.label[o+t]!==F&&!mus[t]))continue;let c=0,k=0;for(let e=0;e<3;e++){const u=nb[t*3+e];if(u<0)continue;k++;if(mus[u])c++;}if(k===3)nx[t]=c>=2?1:0;}mus.set(nx);}
+             S.keepHard=S.keepHard||new Uint8Array(S.nFaces);for(let t=0;t<n;t++)if(mus[t]){S.label[o+t]=HRi;S.keep[o+t]=1;S.keepHard[o+t]=1;nm++;}
+             rep.push("mustache "+nm+" faces, seeds "+seed.length);}else rep.push("no mustache (seeds "+seed.length+")");}catch(e){rep.push("mustache err "+e);}
+         }}else rep.push("eyes0 (cand "+eyes.length+")");}
   (window._spcDbg=window._spcDbg||{}).head=rep;}
 /* shine on a black suit reads as a dark gray in photos. A dark, colorless paint that lies mostly against black
    and covers much less than the black is that shine: it goes black. A real gray (a gray suit) covers too much
@@ -3568,11 +3599,14 @@ function minCut(N,sc,tc,eu,ev,ew){
    the lesser's faces take the greater's paint. A helmet that is all gold keeps it */
 function shadeTwins(active){const PL=palLab(),rep=[];const hue=i=>Math.atan2(PL[i][2],PL[i][1])*180/Math.PI,chr=i=>Math.hypot(PL[i][1],PL[i][2]);
   for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3,ar=new Map(),reg=new Map();
-    for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(!r||r.fil<0)continue;ar.set(r.fil,(ar.get(r.fil)||0)+S.area[o+t]);if(!reg.has(r.fil)||r.area>S.regions[reg.get(r.fil)].area)reg.set(r.fil,S.label[o+t]);}
-    const fils=[...ar.keys()].filter(i=>chr(i)>=15).sort((a,b)=>ar.get(b)-ar.get(a));const to=new Map();
+    for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(!r||r.fil<0||r.hair||r.skin||r.eye||r.piping||r.plate||(S.keepHard&&S.keepHard[o+t]))continue;ar.set(r.fil,(ar.get(r.fil)||0)+S.area[o+t]);if(!reg.has(r.fil)||r.area>S.regions[reg.get(r.fil)].area)reg.set(r.fil,S.label[o+t]);}
+    const fils=[...ar.keys()].filter(i=>chr(i)>=20).sort((a,b)=>ar.get(b)-ar.get(a));const to=new Map();
     for(let x=0;x<fils.length;x++)for(let y=x+1;y<fils.length;y++){const a=fils[x],b=fils[y];if(to.has(b)||to.has(a))continue;let dh=Math.abs(hue(a)-hue(b));if(dh>180)dh=360-dh;
-      if(dh<15&&ar.get(b)<0.35*ar.get(a))to.set(b,a);}
-    if(!to.size)continue;let mv=0;for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(r&&to.has(r.fil)){S.label[o+t]=reg.get(to.get(r.fil));mv++;}}
+      /* and the two paints themselves are close (a shaded yellow against yellow), not a yellow ball on a dark gold helmet */
+      const ra=S.regions[reg.get(a)],rb=S.regions[reg.get(b)];const dp=(ra&&rb&&ra.rgb&&rb.rgb)?C.dE(C.lab(...ra.rgb),C.lab(...rb.rgb)):99;
+      const darker=(ra&&rb&&ra.rgb&&rb.rgb)?C.lab(...rb.rgb)[0]<C.lab(...ra.rgb)[0]-5:false; /* a shadow is darker than the paint it shades */
+      if(dh<15&&ar.get(b)<0.35*ar.get(a)&&(dp<22||darker))to.set(b,a);}
+    if(!to.size)continue;let mv=0;for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(r&&!r.hair&&!r.skin&&!r.eye&&!(S.keepHard&&S.keepHard[o+t])&&to.has(r.fil)){S.label[o+t]=reg.get(to.get(r.fil));mv++;}}
     rep.push(S.parts[pi].name+": "+[...to].map(([b,a])=>C.PAL[b].hex+"->"+C.PAL[a].hex).join(",")+" "+mv);}
   (window._spcDbg=window._spcDbg||{}).shadeTwins=rep;}
 function matchFilaments(slots){
