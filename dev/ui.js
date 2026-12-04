@@ -688,6 +688,7 @@ async function run(){S.patterned=false;
   if(!window._spcNoRules){try{S.roles=null;const rr=await sculptRules(active,regM,hid,photo);for(const r of rr)log('  '+r);}catch(e){console.warn(e);log('Sculpt rules failed: '+String(e&&e.message||e));}}
   for(const pi of active){log(`Finding the sculpted areas on ${S.parts[pi].name}…`);await tick();try{sculptAreaAt(S.offs[pi]);}catch(e){console.warn(e);}}
   matchFilaments(slots);
+  if(S.patterned)try{shadeTwins(active);}catch(e){console.warn(e);}
   S.undo=[];q("spcUndo").disabled=true;S.selected=-1;
   showViewer(true);renderRegions();q("spcSave").disabled=false;q("spcGo").disabled=false;
   const bad=S.regions.filter(r=>r.dE>10).length;
@@ -3562,6 +3563,18 @@ function minCut(N,sc,tc,eu,ev,ew){
   {const ms=Math.round(performance.now()-tStart);if(ms>1000||timedOut){const d=(window._spcDbg=window._spcDbg||{});(d.cuts=d.cuts||[]).push([N,eu.length,phases,ms,timedOut?'timeout':'']);}}
   return side;
 }
+/* on a patterned figure a shaded patch of one costume color can land on a second filament of the same hue (a darker yellow
+   on the helmet's gold). Per piece: two chromatic filaments within 15 degrees of hue, the lesser under 35% of the greater,
+   the lesser's faces take the greater's paint. A helmet that is all gold keeps it */
+function shadeTwins(active){const PL=palLab(),rep=[];const hue=i=>Math.atan2(PL[i][2],PL[i][1])*180/Math.PI,chr=i=>Math.hypot(PL[i][1],PL[i][2]);
+  for(const pi of active){const o=S.offs[pi],n=S.parts[pi].m.f.length/3,ar=new Map(),reg=new Map();
+    for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(!r||r.fil<0)continue;ar.set(r.fil,(ar.get(r.fil)||0)+S.area[o+t]);if(!reg.has(r.fil)||r.area>S.regions[reg.get(r.fil)].area)reg.set(r.fil,S.label[o+t]);}
+    const fils=[...ar.keys()].filter(i=>chr(i)>=15).sort((a,b)=>ar.get(b)-ar.get(a));const to=new Map();
+    for(let x=0;x<fils.length;x++)for(let y=x+1;y<fils.length;y++){const a=fils[x],b=fils[y];if(to.has(b)||to.has(a))continue;let dh=Math.abs(hue(a)-hue(b));if(dh>180)dh=360-dh;
+      if(dh<15&&ar.get(b)<0.35*ar.get(a))to.set(b,a);}
+    if(!to.size)continue;let mv=0;for(let t=0;t<n;t++){const r=S.regions[S.label[o+t]];if(r&&to.has(r.fil)){S.label[o+t]=reg.get(to.get(r.fil));mv++;}}
+    rep.push(S.parts[pi].name+": "+[...to].map(([b,a])=>C.PAL[b].hex+"->"+C.PAL[a].hex).join(",")+" "+mv);}
+  (window._spcDbg=window._spcDbg||{}).shadeTwins=rep;}
 function matchFilaments(slots){
   const PL=palLab(), owned=C.PAL.map((f,i)=>f.owned!==false?i:-1).filter(i=>i>=0);
   let allowed=owned.length?owned:C.PAL.map((_,i)=>i);
@@ -3584,8 +3597,8 @@ function matchFilaments(slots){
     if(i<0){const k=(((S.project&&S.project.ps)||{}).filament_colour||[]).findIndex(c=>hx(c)===h);C.PAL.push({vendor:"",type:"PLA",color:"Filament "+(k+1)+" #"+h,hex:"#"+h,owned:true,fromFile:true});i=C.PAL.length-1;}return i;}).filter(i=>i>=0);
   if(fileFil.length)PL.length=0,PL.push(...palLab());
   (window._spcDbg=window._spcDbg||{}).fileFil=fileFil.map(i=>C.PAL[i].hex+" "+(C.PAL[i].color||""));
-  const assign=()=>S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);const hueOk=sameHue(l,PL[i]);if((d<20||(d<45&&hueOk))&&d<bd){bd=d;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i)+chromaPen(l,i);if(sc<bs){bs=sc;bd=d;b=i;}}
-    if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});
+  const direct=new Set();const assign=()=>{direct.clear();S.regions.forEach(r=>{if(!r.rgb||r.piping||r.plate||r.skin||r.hair)return;const l=C.lab(...r.rgb);for(const i of fileFil)if(C.dE(l,PL[i])<20)direct.add(i);});S.regions.forEach(r=>{if((r.piping||r.plate)&&r.fil>=0){r.dE=0;return;}/* the trim and the metallic plates keep the filament they were given */if(r.skin&&pick('skin')>=0){r.fil=pick('skin');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}if(r.hair&&pick('hairFil')>=0){r.fil=pick('hairFil');r.dE=C.dE(C.lab(...r.rgb),PL[r.fil]);return;}const l=C.lab(...r.rgb);let b=-1,bd=Infinity,bs=Infinity;for(const i of fileFil){if(!allowed.includes(i)&&allowed!==owned)continue;if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]);const hueOk=sameHue(l,PL[i]);const dd=d<20?d:(hueOk&&d<45?d+(direct.has(i)?0:30):Infinity);if(dd<bd){bd=dd;b=i;bs=-1;}}if(b<0)for(const i of allowed){if(r.hair&&Math.hypot(PL[i][1],PL[i][2])<6)continue;const d=C.dE(l,PL[i]),sc=d+pen(i)+chromaPen(l,i);if(sc<bs){bs=sc;bd=d;b=i;}}
+    if(b<0)for(const i of allowed){const d=C.dE(l,PL[i]);if(d<bd){bd=d;b=i;}}r.fil=b;r.dE=bd;});};
   assign();
   for(;;){const used=new Map();S.regions.forEach(r=>used.set(r.fil,(used.get(r.fil)||0)+r.area));
     if(used.size<=slots)break;let drop=null,da=Infinity;for(const [f,a] of used)if(a<da){da=a;drop=f;}
